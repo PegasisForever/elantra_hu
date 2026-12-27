@@ -25,10 +25,12 @@ public class MainActivity extends Activity {
     //   am broadcast -a com.elantra.hu.SPEED --ei kmh 100
     //   am broadcast -a com.elantra.hu.TRACK --es title Name
     //   am broadcast -a com.elantra.hu.GFORCE --ef lat 0.5 --ef lon -0.4
+    //   am broadcast -a com.elantra.hu.WEATHER --ei gust 45 --ei angle 90 --ei temp -5 --ei press 1013
     private static final String ACTION_CARPLAY = "com.elantra.hu.CARPLAY";
     private static final String ACTION_SPEED = "com.elantra.hu.SPEED";
     private static final String ACTION_TRACK = "com.elantra.hu.TRACK";
     private static final String ACTION_GFORCE = "com.elantra.hu.GFORCE";
+    private static final String ACTION_WEATHER = "com.elantra.hu.WEATHER";
 
     private CarPlayPanel carPlay;
     private SidePanel side;
@@ -37,10 +39,14 @@ public class MainActivity extends Activity {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (ACTION_SPEED.equals(intent.getAction())) {
-                side.speed.animateTo(intent.getIntExtra("kmh", 0));
+                side.setSpeed(intent.getIntExtra("kmh", 0));
             } else if (ACTION_GFORCE.equals(intent.getAction())) {
                 side.track.holdForce(
                         intent.getFloatExtra("lat", 0), intent.getFloatExtra("lon", 0));
+            } else if (ACTION_WEATHER.equals(intent.getAction())) {
+                int angle = intent.getIntExtra("angle", -1); // negative: unknown
+                side.rack.setWeather(new Weather(intent.getIntExtra("gust", 0), angle < 0 ? null : angle,
+                        intent.getIntExtra("temp", 0), intent.getIntExtra("press", 1013)));
             } else if (ACTION_TRACK.equals(intent.getAction())) {
                 side.music.setTrack(intent.getStringExtra("title"), R.drawable.album_placeholder);
             } else {
@@ -67,6 +73,7 @@ public class MainActivity extends Activity {
         filter.addAction(ACTION_SPEED);
         filter.addAction(ACTION_TRACK);
         filter.addAction(ACTION_GFORCE);
+        filter.addAction(ACTION_WEATHER);
         registerReceiver(simulator, filter);
     }
 

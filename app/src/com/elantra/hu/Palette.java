@@ -11,6 +11,7 @@ final class Palette {
     static final int GRAPH_LINE = 0xFF3A7492;
     static final int BUTTON = 0xFF161C22;
     static final int PRESSED = 0xFF35414C;
+    static final int LIMIT = 0xFFFF2A3F;
     static final int LED_OFF = 0xFF3A2226;
     static final int LED_ON = 0xFFFF2A3F;
     static final int ACCENT = 0xFF7CC0E8;

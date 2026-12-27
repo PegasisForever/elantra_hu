@@ -18,6 +18,7 @@ hu install [apk]         install (default out/hello.apk)
 hu carplay on|off        simulate CarPlay connecting / disconnecting
 hu speed KMH             simulate vehicle speed
 hu g LAT LON             hold a g force (+lat right turn, +lon accelerating)
+hu weather GUST ANGLE TEMP PRESS   simulate weather (angle 0 headwind, 180 tailwind, -1 unknown)
 hu track "Song name"     simulate the playing track
 hu focus                 currently focused window
 hu log [logcat args]     dump logcat
@@ -66,6 +67,7 @@ Y
   a shell am broadcast -a com.elantra.hu.CARPLAY --ez connected "$v" >/dev/null;;
  track) a shell "am broadcast -a com.elantra.hu.TRACK --es title '${1//\'/\'\\\'\'}'" >/dev/null;;
  g) a shell am broadcast -a com.elantra.hu.GFORCE --ef lat "$1" --ef lon "$2" >/dev/null;;
+ weather) a shell am broadcast -a com.elantra.hu.WEATHER --ei gust "$1" --ei angle "$2" --ei temp "$3" --ei press "$4" >/dev/null;;
  speed) a shell am broadcast -a com.elantra.hu.SPEED --ei kmh "$1" >/dev/null;;
  focus) a shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp';;
  log) a logcat -d "$@";;
