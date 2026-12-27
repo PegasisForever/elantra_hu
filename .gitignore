@@ -1,0 +1,3 @@
+# Build output, screenshots and emulator logs
+out/
+__pycache__/

@@ -1,0 +1,38 @@
+package com.elantra.hu;
+
+import android.content.Context;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Currently playing track: full-height thumbnail flush left, title on its right. */
+class NowPlaying extends LinearLayout {
+    static final int HEIGHT = 56; // one line of title
+
+    private final ImageView thumbnail;
+    private final TextView title;
+
+    NowPlaying(Context context) {
+        super(context);
+        setGravity(Gravity.CENTER_VERTICAL);
+
+        thumbnail = new ImageView(context);
+        thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        addView(thumbnail, new LayoutParams(HEIGHT, HEIGHT));
+
+        title = Ui.text(context, "", Ui.medium(context), 32, Palette.TEXT);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        LayoutParams lp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
+        lp.leftMargin = 16;
+        lp.rightMargin = 16;
+        addView(title, lp);
+    }
+
+    void setTrack(String name, int thumbnailRes) {
+        title.setText(name);
+        thumbnail.setImageResource(thumbnailRes);
+    }
+}

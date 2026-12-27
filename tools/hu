@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Drive the elantra_hu emulator. Run with no arguments for usage.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+source "$ROOT/tools/env.sh"
+PORT="${HU_PORT:-5580}"; S="emulator-$PORT"; OUT="$ROOT/out"; mkdir -p "$OUT"
+a() { adb -s "$S" "$@"; }
+usage() { cat <<U
+hu start [--window]      boot emulator (headless by default) and wait until ready
+hu stop                  shut it down
+hu shot [file.png]       screenshot (default out/screen.png), prints path
+hu tap X Y               tap
+hu swipe X1 Y1 X2 Y2 [ms]
+hu text "some text"      type text
+hu key NAME|CODE         e.g. HOME, BACK, ENTER, APP_SWITCH
+hu ui                    list on-screen elements: center x,y / text / id / desc
+hu install [apk]         install (default out/hello.apk)
+hu carplay on|off        simulate CarPlay connecting / disconnecting
+hu speed KMH             simulate vehicle speed
+hu g LAT LON             hold a g force (+lat right turn, +lon accelerating)
+hu track "Song name"     simulate the playing track
+hu focus                 currently focused window
+hu log [logcat args]     dump logcat
+hu adb ...               raw adb against this emulator
+U
+}
+c="${1:-}"; shift || true
+case "$c" in
+ start)
+  w=(-no-window); [ "${1:-}" = --window ] && w=()
+  if ! a get-state >/dev/null 2>&1; then
+    adb start-server >/dev/null 2>&1
+    setsid nohup emulator -avd elantra_hu -port "$PORT" "${w[@]}" -no-audio -no-boot-anim -no-snapshot \
+      >"$OUT/emulator.log" 2>&1 </dev/null &
+    pid=$!
+  fi
+  for ((i=0;i<150;i++)); do
+    [ "$(a shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { echo "$S ready"; exit 0; }
+    if [ -n "${pid:-}" ] && ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 1
+  done
+  echo "boot failed; see $OUT/emulator.log" >&2; tail -20 "$OUT/emulator.log" >&2; exit 1;;
+ stop) a emu kill;;
+ shot)
+  f="${1:-$OUT/screen.png}"
+  # 4.4's adbd has no exec-out, so go through a file
+  a shell screencap -p /data/local/tmp/s.png; a pull /data/local/tmp/s.png "$f" >/dev/null 2>&1; echo "$f";;
+ tap) a shell input tap "$1" "$2";;
+ swipe) a shell input swipe "$@";;
+ text) t="${1// /%s}"; a shell "input text '${t//\'/\'\\\'\'}'";;
+ key) a shell input keyevent "$1";;
+ ui)
+  a shell uiautomator dump /data/local/tmp/ui.xml >/dev/null; a pull /data/local/tmp/ui.xml "$OUT/ui.xml" >/dev/null 2>&1
+  python3 -I - "$OUT/ui.xml" <<'Y'
+import re,sys,xml.etree.ElementTree as E
+for n in E.parse(sys.argv[1]).iter('node'):
+    g=n.get
+    if g('text') or g('content-desc') or g('clickable')=='true':
+        x1,y1,x2,y2=map(int,re.findall(r'-?\d+',g('bounds')))
+        print(f"{(x1+x2)//2},{(y1+y2)//2}\t{g('text')!r}\t{g('resource-id')}\t{g('content-desc')}")
+Y
+  ;;
+ install) a install -r "${1:-$OUT/hello.apk}";;
+ carplay)
+  case "${1:-}" in on) v=true;; off) v=false;; *) usage; exit 1;; esac
+  a shell am broadcast -a com.elantra.hu.CARPLAY --ez connected "$v" >/dev/null;;
+ track) a shell "am broadcast -a com.elantra.hu.TRACK --es title '${1//\'/\'\\\'\'}'" >/dev/null;;
+ g) a shell am broadcast -a com.elantra.hu.GFORCE --ef lat "$1" --ef lon "$2" >/dev/null;;
+ speed) a shell am broadcast -a com.elantra.hu.SPEED --ei kmh "$1" >/dev/null;;
+ focus) a shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp';;
+ log) a logcat -d "$@";;
+ adb) a "$@";;
+ *) usage;;
+esac
