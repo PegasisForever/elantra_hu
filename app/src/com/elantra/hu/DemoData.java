@@ -27,5 +27,12 @@ final class DemoData {
         return new float[] {(float) (lateral / grip), (float) (longitudinal / grip)};
     }
 
+    /** Speed in km/h one time step later in a full throttle launch: grip limited, then power limited. */
+    static float accelerate(float kmh, float seconds) {
+        double v = Math.max(1, kmh / 3.6);
+        double pull = Math.min(5.2, 118 / v) - 0.00027 * v * v; // m/s2
+        return (float) (kmh + pull * seconds * 3.6);
+    }
+
     private DemoData() { }
 }

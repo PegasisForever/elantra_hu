@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Vertical slot-shaped LED: a dark slot when off, glowing when on. */
 class Led extends View {
-    static final int WIDTH = 32; // includes room for the glow
+    static final int WIDTH = 28; // includes room for the glow
     private static final float SLOT_WIDTH = 8, SLOT_HEIGHT = 34, GLOW = 10;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

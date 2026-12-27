@@ -11,7 +11,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Shared typography and small view helpers. All sizes are physical pixels. */
@@ -53,21 +52,26 @@ final class Ui {
     /**
      * The returned view is the touch target: it includes the spacing around the visible button.
      *
-     * @param led shown left of the text, or null to center the text alone
+     * @param led shown at the left edge, or null for none; the text is centered in the button either way
      */
-    static View button(Context c, String text, Led led, int spaceAbove, int spaceBelow) {
-        LinearLayout b = new LinearLayout(c);
-        b.setGravity(led != null ? Gravity.CENTER_VERTICAL : Gravity.CENTER);
+    static FrameLayout button(Context c, String text, Led led, int spaceAbove, int spaceBelow) {
+        FrameLayout target = new FrameLayout(c);
+        FrameLayout b = new FrameLayout(c);
         b.setBackground(buttonBackground());
         b.setDuplicateParentStateEnabled(true); // show pressed when the target is pressed
-        if (led != null) b.addView(led, new LinearLayout.LayoutParams(Led.WIDTH, LinearLayout.LayoutParams.MATCH_PARENT));
+        if (led != null) b.addView(led, new FrameLayout.LayoutParams(Led.WIDTH, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.LEFT));
         TextView label = Ui.text(c, text, Ui.medium(c), 28, Palette.TEXT);
         label.setSingleLine(true);
-        b.addView(label, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        FrameLayout target = new FrameLayout(c);
+        target.setTag(label);
+        b.addView(label, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         target.setPadding(BUTTON_SPACING, spaceAbove, BUTTON_SPACING, spaceBelow);
         target.addView(b);
         return target;
+    }
+
+    /** @param button made by {@link #button} */
+    static void setButtonText(View button, String text) {
+        ((TextView) button.getTag()).setText(text);
     }
 
     private static StateListDrawable buttonBackground() {

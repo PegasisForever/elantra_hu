@@ -15,8 +15,6 @@ class TrackApp extends LinearLayout {
 
     private final GForceMeter gForce;
     private final Readout oil, coolant, boost;
-    private final Led launchLed;
-    private boolean armed;
     private int demoTime;
     private boolean forceHeld;
 
@@ -30,7 +28,7 @@ class TrackApp extends LinearLayout {
         }
     };
 
-    TrackApp(Context context) {
+    TrackApp(Context context, LaunchControl launch) {
         super(context);
         setOrientation(VERTICAL);
 
@@ -44,21 +42,13 @@ class TrackApp extends LinearLayout {
         addView(gForce, new LayoutParams(LayoutParams.MATCH_PARENT, METER_ROW));
         addLine(this);
 
-        oil = new Readout(context, "Oil", "°C", 0, 60, 130);
-        coolant = new Readout(context, "Coolant", "°C", INSET, 60, 120);
+        oil = new Readout(context, "Oil", "°C", 0, 60, 140, 3);
+        coolant = new Readout(context, "Coolant", "°C", INSET, 60, 140, 3);
         addRow(oil, coolant, ROW);
         addLine(this);
 
-        boost = new Readout(context, "Boost", "psi", 0, 0, 22);
-        launchLed = new Led(context, Palette.LED_ON, Palette.LED_OFF);
-        View launch = Ui.button(context, "Launch Control", launchLed, Ui.BUTTON_SPACING, Ui.BUTTON_SPACING / 2);
-        launch.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                armed = !armed;
-                launchLed.setOn(armed);
-            }
-        });
+        boost = new Readout(context, "Boost", "psi", 0, 0, 24, 5);
+        View launchButton = launch.button(context, Ui.BUTTON_SPACING, Ui.BUTTON_SPACING / 2);
         View settings = Ui.button(context, "N Settings", null, Ui.BUTTON_SPACING / 2, Ui.BUTTON_SPACING);
         settings.setOnClickListener(new OnClickListener() {
             @Override
@@ -68,7 +58,7 @@ class TrackApp extends LinearLayout {
         });
         LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(VERTICAL);
-        buttons.addView(launch, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        buttons.addView(launchButton, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         buttons.addView(settings, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         addRow(boost, buttons, ROW);
 

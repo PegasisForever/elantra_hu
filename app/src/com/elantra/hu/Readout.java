@@ -11,7 +11,7 @@ import android.view.View;
 
 /**
  * One grid cell: a label above a large value with its unit, over a graph of the last 5 minutes.
- * The graph runs the full width of the cell, with now at the right edge.
+ * The graph runs the full width of the cell, with now at the right edge, where marks give its scale.
  */
 class Readout extends View {
     /** Samples kept, one per second. */
@@ -21,7 +21,10 @@ class Readout extends View {
 
     private final String label, unit;
     private final int inset;
-    private final float min, max;
+    private static final int INTERVALS = 12; // between marks; the same in every cell so they match
+
+    private final int min, max, labelEvery;
+    private final Paint scale = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint large = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint area = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -36,14 +39,22 @@ class Readout extends View {
      * @param inset space left of the text, in px
      * @param min value at the bottom of the graph; the range is fixed so noise is not magnified
      * @param max value at the top of the graph
+     * @param labelEvery how many marks apart the longer ones with a number are
      */
-    Readout(Context context, String label, String unit, int inset, float min, float max) {
+    Readout(Context context, String label, String unit, int inset, int min, int max, int labelEvery) {
         super(context);
         this.label = label;
         this.unit = unit;
         this.inset = inset;
         this.min = min;
         this.max = max;
+        this.labelEvery = labelEvery;
+        scale.setTypeface(Ui.medium(context));
+        scale.setTextSize(18);
+        scale.setTextAlign(Paint.Align.RIGHT);
+        scale.setColor(Palette.TEXT_DIM);
+        scale.setStrokeWidth(2);
+        scale.setShadowLayer(4, 0, 1, 0xFF000000);
         small.setTypeface(Ui.medium(context));
         small.setTextSize(26);
         small.setColor(Palette.TEXT_DIM);
@@ -69,6 +80,7 @@ class Readout extends View {
     protected void onDraw(Canvas canvas) {
         if (count == 0) return;
         drawGraph(canvas);
+        drawScale(canvas);
 
         int top = (getHeight() - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
         int valueBaseline = top + LABEL_HEIGHT + GAP + VALUE_HEIGHT;
@@ -83,14 +95,29 @@ class Readout extends View {
         return samples[(next - count + i + HISTORY) % HISTORY];
     }
 
+    private float y(float value) {
+        float level = Math.max(0, Math.min(1, (value - min) / (max - min)));
+        return getHeight() - 1 - level * (getHeight() - 2);
+    }
+
+    /** The ends of the scale are the edges of the cell, so they get no mark. */
+    private void drawScale(Canvas canvas) {
+        int w = getWidth();
+        for (int i = 1; i < INTERVALS; i++) {
+            float v = min + (float) (max - min) * i / INTERVALS;
+            boolean labelled = i % labelEvery == 0;
+            canvas.drawLine(w - (labelled ? 12 : 6), y(v), w, y(v), scale);
+            if (labelled) drawShadowed(canvas, Integer.toString(Math.round(v)), w - 17, y(v) + 6.5f, scale);
+        }
+    }
+
     private void drawGraph(Canvas canvas) {
         float w = getWidth(), h = getHeight(), step = w / (HISTORY - 1);
         float first = w - (count - 1) * step;
         float peak = h;
         path.rewind();
         for (int i = 0; i < count; i++) {
-            float level = Math.max(0, Math.min(1, (sample(i) - min) / (max - min)));
-            float x = first + i * step, y = h - 1 - level * (h - 2);
+            float x = first + i * step, y = y(sample(i));
             peak = Math.min(peak, y);
             if (i == 0) path.moveTo(x, y);
             else path.lineTo(x, y);
