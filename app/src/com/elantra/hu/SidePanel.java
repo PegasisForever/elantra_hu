@@ -6,13 +6,14 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
 
-/** Left column: speed bar, swipeable app pages (Track, Timer, Rack, Maintenance), now playing. */
+/** Left column: speed bar, swipeable app pages (Track, Timer, Rack, Maintenance, Misc), now playing. */
 class SidePanel extends LinearLayout {
     private final SpeedBar speed;
     final TrackApp track;
     final TimerApp timer;
     final RackApp rack;
     final MaintenanceApp maintenance;
+    final MiscApp misc;
     final NowPlaying music;
 
     private final CarSpeedFeed speedFeed;
@@ -41,11 +42,13 @@ class SidePanel extends LinearLayout {
         });
         rack.setSpeed(0);
         maintenance = new MaintenanceApp(context);
+        misc = new MiscApp(context);
         AppPager apps = new AppPager(context);
         apps.addApp(track);
         apps.addApp(timer);
         apps.addApp(rack);
         apps.addApp(maintenance);
+        apps.addApp(misc);
         addView(apps, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
 
         addRow(Ui.line(context), 2);
