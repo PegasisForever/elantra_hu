@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.BufferedReader;
@@ -33,8 +34,8 @@ final class CarPlaySwitch {
 
     static boolean isBusy() { return busy; }
 
-    static void setEnabled(final Context context, final boolean enable, final Callback callback) {
-        if (busy) return;
+    static synchronized boolean setEnabled(final Context context, final boolean enable, final Callback callback) {
+        if (busy) return false;
         busy = true;
         final boolean previous = off;
         off = !enable;
@@ -53,6 +54,7 @@ final class CarPlaySwitch {
                 });
             }
         }, "ElantraCarPlay").start();
+        return true;
     }
 
     private static boolean runRoot(String action) {
@@ -60,14 +62,47 @@ final class CarPlaySwitch {
         try {
             p = new ProcessBuilder("/system/xbin/nemesis", "root", "-c",
                     "sh " + SCRIPT + " " + action).redirectErrorStream(true).start();
-            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            try {
-                String line;
-                while ((line = r.readLine()) != null) Log.i(TAG, "carplay " + action + ": " + line);
-            } finally {
-                r.close();
+            final StringBuilder output = new StringBuilder();
+            final BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
+            Thread reader = new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String line;
+                        while ((line = r.readLine()) != null) {
+                            synchronized (output) { output.append(line).append('\n'); }
+                        }
+                    } catch (Throwable ignored) {
+                    } finally {
+                        try { r.close(); } catch (Throwable ignored) { }
+                    }
+                }
+            }, "ElantraCarPlayOut");
+            reader.start();
+            long deadline = SystemClock.uptimeMillis() + 20000;
+            int code;
+            while (true) {
+                try {
+                    code = p.exitValue();
+                    break;
+                } catch (IllegalThreadStateException running) {
+                    if (SystemClock.uptimeMillis() >= deadline) {
+                        Log.w(TAG, "CarPlay " + action + " timed out");
+                        p.destroy();
+                        return false;
+                    }
+                    try { Thread.sleep(100); } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        p.destroy();
+                        return false;
+                    }
+                }
             }
-            int code = p.waitFor();
+            reader.join(1000);
+            synchronized (output) {
+                for (String line : output.toString().split("\n")) {
+                    if (line.length() > 0) Log.i(TAG, "carplay " + action + ": " + line);
+                }
+            }
             Log.i(TAG, "CarPlay " + action + " finished code=" + code);
             return code == 0;
         } catch (Throwable t) {

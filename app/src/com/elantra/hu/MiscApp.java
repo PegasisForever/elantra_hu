@@ -25,8 +25,9 @@ class MiscApp extends LinearLayout {
     private final Context context;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Led carPlayLed;
+    private final View carPlayButton;
     private final View rebootButton;
-    private boolean confirmingReboot;
+    private boolean confirmingReboot, carPlayLocked;
 
     private final Runnable carPlayPoll = new Runnable() {
         @Override public void run() {
@@ -39,13 +40,20 @@ class MiscApp extends LinearLayout {
         @Override public void run() { setConfirmingReboot(false); }
     };
 
+    private final Runnable releaseCarPlay = new Runnable() {
+        @Override public void run() {
+            carPlayLocked = false;
+            setCarPlayBusy(false);
+        }
+    };
+
     MiscApp(Context context) {
         super(context);
         this.context = context.getApplicationContext();
         setOrientation(VERTICAL);
 
         carPlayLed = new Led(context, Palette.ACCENT, Palette.SEGMENT_OFF);
-        View carPlayButton = Ui.button(context, "CarPlay", carPlayLed, GAP, HALF_GAP);
+        carPlayButton = Ui.button(context, "CarPlay", carPlayLed, GAP, HALF_GAP);
         carPlayButton.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
                 openCarPlay();
@@ -84,15 +92,31 @@ class MiscApp extends LinearLayout {
     }
 
     private void openCarPlay() {
-        if (CarPlaySwitch.isBusy()) return;
-        boolean wantOn = CarPlaySwitch.isOff();
+        if (carPlayLocked || CarPlaySwitch.isBusy()) return;
+        final boolean wantOn = CarPlaySwitch.isOff();
         Log.i(TAG, "misc: CarPlay " + (wantOn ? "enable" : "disable"));
-        CarPlaySwitch.setEnabled(context, wantOn, new CarPlaySwitch.Callback() {
+        carPlayLocked = true;
+        setCarPlayBusy(true);
+        boolean started = CarPlaySwitch.setEnabled(context, wantOn, new CarPlaySwitch.Callback() {
             @Override public void onDone(boolean ok) {
                 if (!ok) Toast.makeText(context, "CarPlay reset failed", Toast.LENGTH_SHORT).show();
                 carPlayLed.setOn(!CarPlaySwitch.isOff());
+                handler.removeCallbacks(releaseCarPlay);
+                // Keep the button disabled through a short cooldown so leftover taps from a burst
+                // cannot toggle it straight back.
+                handler.postDelayed(releaseCarPlay, ok ? 1000 : 300);
             }
         });
+        if (!started) {
+            carPlayLocked = false;
+            setCarPlayBusy(false);
+        }
+    }
+
+    private void setCarPlayBusy(boolean busy) {
+        carPlayButton.setEnabled(!busy);
+        carPlayButton.setClickable(!busy);
+        carPlayButton.setAlpha(busy ? 0.4f : 1f);
     }
 
     private void openOldHome() {
@@ -182,6 +206,7 @@ class MiscApp extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         handler.removeCallbacks(carPlayPoll);
+        handler.removeCallbacks(releaseCarPlay);
         removeCallbacks(cancelRebootConfirm);
         super.onDetachedFromWindow();
     }
