@@ -13,8 +13,9 @@ import android.util.Log;
 
 /**
  * Follows the head unit's now-playing feeds (CarPlay, Android Auto, Bluetooth, radio, USB, streaming).
- * Keeps the current track state like ccNC's NowPlaying: the cover often arrives in its own update after
- * the title, and every feed repeats position/artwork updates while playing.
+ * Keeps the current track state like ccNC's NowPlaying. CarPlay sends the new title first and the cover
+ * in a following update, so a new title is held briefly until its cover arrives; title and cover are
+ * then shown in one step instead of flashing the placeholder thumbnail.
  */
 final class CarNowPlaying {
     interface Listener {
@@ -22,6 +23,7 @@ final class CarNowPlaying {
     }
 
     private static final String TAG = "ElantraHU";
+    private static final long ART_WAIT_MS = 1800;
     private static final String[] ACTIONS = {
             "com.hkmc.audio.usb.widgetupdate", "com.hkmc.audio.btaudio.widgetupdate", "com.hkmc.radio.widgetupdate",
             "com.hkmc.radio.dab.widgetupdate", "com.hkmc.sxmradio.widgetupdate", "com.hkmc.dipoaudio.widgetupdate",
@@ -40,9 +42,19 @@ final class CarNowPlaying {
     private String title;
     private String artist;
     private Bitmap art;
-    private String loggedTitle;
-    private String loggedArtist;
-    private boolean loggedArt;
+    private String artForTitle;
+    private boolean waitingForArt;
+    private String shownTitle;
+    private Bitmap shownArt;
+    private int emitSeq;
+
+    private final Runnable flushPending = new Runnable() {
+        @Override public void run() {
+            if (!on || !waitingForArt) return;
+            waitingForArt = false;
+            emit();
+        }
+    };
 
     private final BroadcastReceiver rx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { handle(i); }
@@ -76,57 +88,107 @@ final class CarNowPlaying {
             title = null;
             artist = null;
             art = null;
+            artForTitle = null;
+            waitingForArt = false;
+            ui.removeCallbacks(flushPending);
         }
 
         boolean invalid = i.hasExtra("valid_media") && !i.getBooleanExtra("valid_media", true)
                 || (act.contains("melon_music") || act.contains("genie_music"))
                         && i.getIntExtra("playstate", -1) == 2;
         if (invalid) {
+            waitingForArt = false;
+            ui.removeCallbacks(flushPending);
             title = null;
             artist = null;
             art = null;
-        } else if (!act.contains("radio")) {
-            boolean newTitle = false;
-            if (i.hasExtra("filename")) {
-                String t = clean(i.getStringExtra("filename"));
-                if (t != null && !t.equals(title)) newTitle = true;
-                if (t != null) title = t;
-            }
-            if (i.hasExtra("artist_name")) {
-                artist = cleanArtist(i.getStringExtra("artist_name"));
-            }
-            if (newTitle) art = null;   // don't carry the previous track's cover
-            byte[] b = i.getByteArrayExtra("artwork_raw_image");
-            if (b != null && b.length > 0 && art == null) {
-                try {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    o.inSampleSize = 2;
-                    art = BitmapFactory.decodeByteArray(b, 0, b.length, o);
-                } catch (Throwable ignored) { }
-            }
-        } else if (act.contains("radio")) {
+            artForTitle = null;
+            emit();
+            return;
+        }
+
+        if (act.contains("radio")) {
             String t = radioTitle(i);
             if (t != null) {
-                if (!t.equals(title)) { artist = null; art = null; }
+                if (!t.equals(title)) { artist = null; art = null; artForTitle = null; }
+                title = t;
+                emit();
+            }
+            return;
+        }
+
+        boolean newTitle = false;
+        if (i.hasExtra("filename")) {
+            String t = clean(i.getStringExtra("filename"));
+            if (t != null && !t.equals(title)) {
+                newTitle = true;
+                title = t;
+                artist = null;
+                if (artForTitle != null && !artForTitle.equals(t)) { art = null; artForTitle = null; }
+                waitingForArt = false;
+                ui.removeCallbacks(flushPending);
+            } else if (t != null) {
                 title = t;
             }
         }
-
-        final String shownTitle = title;
-        final Bitmap shownArt = art;
-        if (!equals(loggedTitle, title) || !equals(loggedArtist, artist) || loggedArt != (art != null)) {
-            loggedTitle = title;
-            loggedArtist = artist;
-            loggedArt = art != null;
-            Log.i(TAG, "now playing: " + (title == null ? "none" : title)
-                    + (artist == null ? "" : " / " + artist) + (art == null ? "" : " [art]"));
+        if (i.hasExtra("artist_name")) {
+            artist = cleanArtist(i.getStringExtra("artist_name"));
         }
+
+        boolean gotArt = false;
+        byte[] b = i.getByteArrayExtra("artwork_raw_image");
+        if (b != null && b.length > 0 && art == null) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = 2;
+                art = BitmapFactory.decodeByteArray(b, 0, b.length, o);
+                gotArt = art != null;
+            } catch (Throwable ignored) { }
+        }
+        if (art != null && title != null) artForTitle = title;
+
+        if (newTitle) {
+            if (art != null) {
+                waitingForArt = false;
+                ui.removeCallbacks(flushPending);
+                emit();
+            } else {
+                waitingForArt = true;
+                ui.removeCallbacks(flushPending);
+                ui.postDelayed(flushPending, ART_WAIT_MS);
+                Log.i(TAG, "now playing: waiting for art: " + title);
+            }
+            return;
+        }
+
+        if (gotArt) {
+            if (title == null) return;   // cover arrived first: hold it until the title comes
+            waitingForArt = false;
+            ui.removeCallbacks(flushPending);
+            emit();
+        } else if (!waitingForArt && title != null) {
+            emit();
+        }
+    }
+
+    private void emit() {
+        if (!on) return;
+        if (equals(shownTitle, title) && shownArt == art) return;
+        shownTitle = title;
+        shownArt = art;
+        final String shown = title;
+        final Bitmap bitmap = art;
+        final int seq = ++emitSeq;
+        Log.i(TAG, "now playing: " + (shown == null ? "none" : shown)
+                + (artist == null ? "" : " / " + artist) + (bitmap == null ? "" : " [art]"));
         ui.post(new Runnable() {
             @Override public void run() {
-                if (on) listener.onTrack(shownTitle, shownArt);
+                if (on && seq == emitSeq) listener.onTrack(shown, bitmap);
             }
         });
     }
+
+    private static boolean equals(String a, String b) { return a == null ? b == null : a.equals(b); }
 
     private static String radioTitle(Intent i) {
         String name = clean(i.getStringExtra("broad_name"));
@@ -135,8 +197,6 @@ final class CarNowPlaying {
         if (f > 0) return String.format(java.util.Locale.US, "FM %.1f", f);
         return clean(i.getStringExtra("channel_name"));
     }
-
-    private static boolean equals(String a, String b) { return a == null ? b == null : a.equals(b); }
 
     private static String cleanArtist(String s) {
         String a = clean(s);
