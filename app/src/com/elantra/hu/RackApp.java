@@ -79,6 +79,10 @@ class RackApp extends FrameLayout {
             public void onWanted(int tenths) {
                 wanted = tenths;
                 prefs.edit().putInt("factor", wanted).apply();
+                // A wanted-factor change is a deliberate setting change: start from its result
+                // instead of easing from the previous factor's speed.
+                cancelFilter();
+                targetValid = false;
                 refresh();
             }
         });
