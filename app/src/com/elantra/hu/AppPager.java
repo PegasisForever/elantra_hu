@@ -1,6 +1,7 @@
 package com.elantra.hu;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -14,7 +15,11 @@ import android.widget.Scroller;
 class AppPager extends ViewGroup {
     private static final int SETTLE_MS = 280;
 
+    private static final String PREFS = "ui";
+    private static final String KEY_PAGE = "page";
+
     private final Scroller scroller;
+    private final SharedPreferences prefs;
     private final int touchSlop;
     private final int flingVelocity;
     private VelocityTracker velocity;
@@ -25,6 +30,8 @@ class AppPager extends ViewGroup {
     AppPager(Context context) {
         super(context);
         scroller = new Scroller(context, new DecelerateInterpolator(2f));
+        prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        page = prefs.getInt(KEY_PAGE, 0);
         ViewConfiguration config = ViewConfiguration.get(context);
         touchSlop = config.getScaledPagingTouchSlop();
         flingVelocity = config.getScaledMinimumFlingVelocity() * 6;
@@ -54,7 +61,15 @@ class AppPager extends ViewGroup {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int w = r - l;
-        for (int i = 0; i < getChildCount(); i++) getChildAt(i).layout(i * w, 0, (i + 1) * w, b - t);
+        int count = getChildCount();
+        for (int i = 0; i < count; i++) getChildAt(i).layout(i * w, 0, (i + 1) * w, b - t);
+        if (count > 0) {
+            int clamped = Math.max(0, Math.min(page, count - 1));
+            if (clamped != page) {
+                page = clamped;
+                prefs.edit().putInt(KEY_PAGE, page).commit();
+            }
+        }
         if (changed) scrollTo(page * w, 0);
     }
 
@@ -138,7 +153,12 @@ class AppPager extends ViewGroup {
     }
 
     private void settle(int target) {
-        page = Math.max(0, Math.min(getChildCount() - 1, target));
+        int count = getChildCount();
+        int next = count > 0 ? Math.max(0, Math.min(count - 1, target)) : 0;
+        if (next != page) {
+            page = next;
+            prefs.edit().putInt(KEY_PAGE, page).commit();
+        }
         scroller.startScroll(getScrollX(), 0, page * getWidth() - getScrollX(), 0, SETTLE_MS);
         postInvalidateOnAnimation();
     }

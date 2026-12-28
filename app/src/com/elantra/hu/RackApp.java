@@ -69,7 +69,7 @@ class RackApp extends FrameLayout {
         this.listener = listener;
         prefs = context.getSharedPreferences("rack", Context.MODE_PRIVATE);
         on = prefs.getBoolean("on", false);
-        wanted = prefs.getInt("factor", 40);
+        wanted = Math.max(10, Math.min(50, prefs.getInt("factor", 40)));
 
         enable = toggle("Enable Rack Mode", true);
         addView(enable, new LayoutParams(320, 104, Gravity.CENTER));
@@ -78,7 +78,7 @@ class RackApp extends FrameLayout {
             @Override
             public void onWanted(int tenths) {
                 wanted = tenths;
-                prefs.edit().putInt("factor", wanted).apply();
+                prefs.edit().putInt("factor", wanted).commit();
                 // A wanted-factor change is a deliberate setting change: start from its result
                 // instead of easing from the previous factor's speed.
                 cancelFilter();
@@ -109,7 +109,7 @@ class RackApp extends FrameLayout {
             @Override
             public void onClick(View v) {
                 on = turnOn;
-                prefs.edit().putBoolean("on", on).apply();
+                prefs.edit().putBoolean("on", on).commit();
                 refresh();
             }
         });
