@@ -1,12 +1,17 @@
 package com.elantra.hu;
 
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Polls the root CarPlayDiagRoot helper while CarPlay is disconnected and turns its state into one
@@ -21,9 +26,65 @@ final class CarPlayDiagnostics {
 
     private static volatile boolean inFlight;
     private static long lastStarted;
+    private static final String TAG = "ElantraHU";
     private static volatile Map<String, String> values;
+    private static volatile boolean btAppConnected;
+    private static long lastBtCheck;
 
     private CarPlayDiagnostics() { }
+
+    /** Query the real Bluetooth adapter on the main thread (called from MainActivity's poll). */
+    static void refreshBluetooth(Context context) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBtCheck < 1000) return;
+        lastBtCheck = now;
+        boolean connected = false;
+        String detail = "";
+        try {
+            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+            if (adapter != null && adapter.isEnabled()) {
+                try {
+                    Method hfp = BluetoothAdapter.class.getMethod("getConnectedHfpAddr");
+                    Object r = hfp.invoke(adapter);
+                    if (r instanceof String && ((String) r).length() > 0) {
+                        connected = true;
+                        detail = "hfp=" + r;
+                    }
+                } catch (Throwable ignored) { }
+                try {
+                    Method m = BluetoothAdapter.class.getMethod("getProfileConnectionState", int.class);
+                    for (int profile = 1; profile <= 4; profile++) {
+                        Object r = m.invoke(adapter, profile);
+                        if (r instanceof Integer) {
+                            int st = ((Integer) r).intValue();
+                            detail += " p" + profile + "=" + st;
+                            if (st == 2) connected = true; // BluetoothProfile.STATE_CONNECTED
+                        }
+                    }
+                } catch (Throwable ignored) { }
+                if (!connected) {
+                    try {
+                        Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                        if (bonded != null) {
+                            for (BluetoothDevice d : bonded) {
+                                try {
+                                    Method isConn = BluetoothDevice.class.getMethod("isConnected");
+                                    Object r = isConn.invoke(d);
+                                    if (Boolean.TRUE.equals(r)) { connected = true; detail += " dev=" + d.getAddress(); break; }
+                                } catch (Throwable ignored) { }
+                            }
+                        }
+                    } catch (Throwable ignored) { }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "BT status query failed", t);
+        }
+        if (connected != btAppConnected) {
+            Log.i(TAG, "BT app connected=" + connected + " " + detail);
+        }
+        btAppConnected = connected;
+    }
 
     static void tick(Context context) {
         long now = SystemClock.uptimeMillis();
@@ -128,7 +189,9 @@ final class CarPlayDiagnostics {
         String hfp = get(v, "pp.hfp", "");
         String a2dp = get(v, "pp.a2dp", "");
         String ppAddr = get(v, "pp.addr", "");
-        boolean btConnected = btMe || hfp.length() > 0 || a2dp.length() > 0 || ppAddr.length() > 0;
+        int btCount = intVal(v, "bt.count", -1);
+        boolean btConnected = btMe || hfp.length() > 0 || a2dp.length() > 0 || ppAddr.length() > 0
+                || btAppConnected || btCount > 0;
 
         String ppEvent = get(v, "pp.event", "-");
         long ppEventAge = longVal(v, "pp.eventAgeMs", -1);

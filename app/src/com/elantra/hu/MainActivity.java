@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
                     } else if (CarPlaySwitch.isOff()) {
                         line = "CarPlay OFF";
                     } else {
+                        CarPlayDiagnostics.refreshBluetooth(MainActivity.this);
                         CarPlayDiagnostics.tick(MainActivity.this);
                         line = CarPlayDiagnostics.currentLine();
                     }

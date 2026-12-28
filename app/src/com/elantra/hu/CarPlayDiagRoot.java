@@ -271,10 +271,12 @@ public final class CarPlayDiagRoot {
         long apStaAge = -1;
         String btAct = "-";
         long btActAge = -1;
+        int btCount = -1;
+        long btCountAge = -1;
         long now = System.currentTimeMillis();
         try {
             p = new ProcessBuilder("/system/bin/logcat", "-b", "main", "-d", "-v", "time", "-s",
-                    "PhoneProjection:V", "Iap2Service:V")
+                    "PhoneProjection:V", "Iap2Service:V", "BTCMService:V")
                     .redirectErrorStream(true).start();
             r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
             String line;
@@ -334,6 +336,13 @@ public final class CarPlayDiagRoot {
                     if (sp > 0) v = v.substring(0, sp);
                     if (v.length() > 0) { btAct = v; btActAge = age; }
                 }
+                if (line.contains("btcmGetCountConnectedDevices::")) {
+                    String v = after(line, "btcmGetCountConnectedDevices::").trim();
+                    int sp = v.indexOf(' ');
+                    if (sp > 0) v = v.substring(0, sp);
+                    try { btCount = Integer.parseInt(v); btCountAge = age; }
+                    catch (Throwable ignored) { }
+                }
             }
         } catch (Throwable ignored) {
         } finally {
@@ -355,6 +364,8 @@ public final class CarPlayDiagRoot {
         kv(out, "apstaAgeMs", String.valueOf(apStaAge));
         kv(out, "bt.dipo", btAct);
         kv(out, "bt.dipoAgeMs", String.valueOf(btActAge));
+        kv(out, "bt.count", String.valueOf(btCount));
+        kv(out, "bt.countAgeMs", String.valueOf(btCountAge));
     }
 
     private static long parseTs(Matcher m, long now) {
