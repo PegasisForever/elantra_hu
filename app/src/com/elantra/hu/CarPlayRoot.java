@@ -11,10 +11,11 @@ import java.util.List;
 
 /**
  * Root helper (run with app_process from svc/carplay.sh) for the Misc CarPlay on/off switch.
- * off: stops the projection hotspot, disables the three projection packages, kills PhoneProjection
- *      and freezes the automatically-restarted persistent DIPo/iAP2 leftovers, then resets DIPo.
- * on:  re-enables the packages, kills the frozen processes so they restart fresh, restores the
- *      hotspot and starts the services again.
+ * off: stops the projection hotspot, disables the three projection packages, kills PhoneProjection,
+ *      freezes the automatically-restarted persistent DIPo/iAP2 leftovers, disables Bluetooth and
+ *      resets DIPo.
+ * on:  re-enables the packages, kills the frozen processes so they restart fresh, re-enables
+ *      Bluetooth, restores the hotspot and starts the services again.
  * boot: if the packages are still disabled after a reboot, re-enables and starts everything.
  * Disabled state is only used while the car is running; reboot always returns to normal CarPlay.
  */
@@ -66,8 +67,9 @@ public final class CarPlayRoot {
                 Log.i(TAG, "carplay off: froze persistent " + app + " pid " + pid);
             }
         }
+        bluetooth(false);
         dipoReset();
-        Log.i(TAG, "carplay off: packages disabled, done");
+        Log.i(TAG, "carplay off: packages disabled, bluetooth off, done");
     }
 
     private static void on() throws Exception {
@@ -79,6 +81,7 @@ public final class CarPlayRoot {
             }
         }
         dipoReset();
+        bluetooth(true);
         startAll();
         Log.i(TAG, "carplay on: done");
     }
@@ -106,6 +109,7 @@ public final class CarPlayRoot {
         }
         enablePackages();
         dipoReset();
+        bluetooth(true);
         startAll();
         Log.i(TAG, "carplay boot: re-enabled disabled packages and started CarPlay");
     }
@@ -113,6 +117,36 @@ public final class CarPlayRoot {
     private static void enablePackages() throws Exception {
         for (String app : APPS) {
             sh("pm enable " + app);
+        }
+    }
+
+    /** Enable/disable the Bluetooth radio through the BluetoothManagerService (non-persistent). */
+    private static void bluetooth(boolean on) throws Exception {
+        try {
+            Object b = Class.forName("android.os.ServiceManager")
+                    .getMethod("getService", String.class).invoke(null, "bluetooth_manager");
+            if (b == null) return;
+            Object mgr = Class.forName("android.bluetooth.IBluetoothManager$Stub")
+                    .getMethod("asInterface", Class.forName("android.os.IBinder")).invoke(null, b);
+            Class<?> iface = Class.forName("android.bluetooth.IBluetoothManager");
+            boolean enabled = Boolean.TRUE.equals(iface.getMethod("isEnabled").invoke(mgr));
+            if (on) {
+                if (!enabled) {
+                    Object r = iface.getMethod("enable").invoke(mgr);
+                    Log.i(TAG, "carplay: bluetooth enable -> " + r);
+                } else {
+                    Log.i(TAG, "carplay: bluetooth already on");
+                }
+            } else {
+                if (enabled) {
+                    Object r = iface.getMethod("disable", boolean.class).invoke(mgr, false);
+                    Log.i(TAG, "carplay: bluetooth disable -> " + r);
+                } else {
+                    Log.i(TAG, "carplay: bluetooth already off");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "carplay: bluetooth " + (on ? "enable" : "disable") + " failed", t);
         }
     }
 
