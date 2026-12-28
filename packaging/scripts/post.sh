@@ -5,9 +5,19 @@
 D=${EPP_ROOT:-/data/nemesis/epp}
 umask 022
 mkdir -p "$D/switches" "$D/logs" "$D/state" || exit 1
-if [ ! -s "$D/settings" ]; then
+if [ -s "$D/settings" ]; then
+    # Keep existing scale settings, but keep turn-by-turn cluster projection off.
+    tmp=$D/settings.new
+    : > "$tmp" || exit 1
+    while IFS= read -r l || [ -n "$l" ]; do
+        case $l in tbt=*) ;; *) print -r -- "$l" >> "$tmp" ;; esac
+    done < "$D/settings"
+    print -r -- "tbt=0" >> "$tmp"
+    mv "$tmp" "$D/settings" || exit 1
+else
     print -r -- "carplay_scale=3
-aa_scale=3" > "$D/settings" || exit 1
+aa_scale=3
+tbt=0" > "$D/settings" || exit 1
 fi
 chown 0:0 /data/nemesis "$D" "$D/switches" "$D/logs" "$D/settings" 2>/dev/null
 chmod 755 /data/nemesis "$D" "$D/switches" "$D/logs" 2>/dev/null

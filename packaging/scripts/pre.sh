@@ -6,7 +6,7 @@ for _old in carplay.session projection.tbt enhanced.projection enhanced.projecti
         exit 2
     fi
 done
-for _a in HKMC_DiPO Iap2ServerApp Bluetooth PhoneProjection HKMC_GPM HKMC_Navi_ExSL; do
+for _a in HKMC_DiPO Iap2ServerApp Bluetooth PhoneProjection HKMC_GPM; do
     ./bin/livepatch dexsig /system/app/$_a.odex >/dev/null 2>&1 || { echo "$_a.odex missing or not an odex"; exit 3; }
 done
 ./bin/livepatch dexsig /system/priv-app/SystemUI.odex >/dev/null 2>&1 || { echo "SystemUI.odex missing or not an odex"; exit 3; }

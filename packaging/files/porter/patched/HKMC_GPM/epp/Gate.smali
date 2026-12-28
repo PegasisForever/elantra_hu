@@ -534,8 +534,7 @@
 .method public static tbt()Z
     .registers 1
 
-    .line 34
-    sget-boolean v0, Lepp/Gate;->TBT:Z
+    const/4 v0, 0x0
 
     return v0
 .end method

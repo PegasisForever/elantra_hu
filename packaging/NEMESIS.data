@@ -3,10 +3,10 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.49
+package-version=3.50
 short-desc="Elantra N home UI with wireless CarPlay side by side."
 detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Includes projection patches, SystemUI banner suppression, hidden user-select auto-login (Pega), OTA blocking, N button reset fix, cold-start seat/wheel heat, and services."
-changelog="Remember last page and Rack Mode settings"
+changelog="Disable turn-by-turn cluster navigation projection"
 os=any
 models=any
 depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort
@@ -94,7 +94,7 @@ value=t
 key=persist.sys.iap2.btconnection
 value=t
 
-; Combined app patches: wireless CarPlay/AA, recovery, turn-by-turn, and the Elantra 1280px CarPlay layout
+; Combined app patches: wireless CarPlay/AA, recovery, and the Elantra 1280px CarPlay layout (turn-by-turn projection disabled)
 [patch.4]
 target=/system/app/HKMC_DiPO.odex
 engine=dex
@@ -129,14 +129,7 @@ engine=dex
 app=HKMC_GPM
 pack=files/porter
 
-[patch.9]
-target=/system/app/HKMC_Navi_ExSL.odex
-engine=dex
-app=HKMC_Navi_ExSL
-pack=files/porter
-stop=com.mnsoft.navi
-
-; Native CarPlay libraries and cluster/nav receiver
+; Native CarPlay libraries
 [patch.10]
 target=/system/lib/libCarPlayCore.so
 engine=exec
@@ -162,18 +155,6 @@ stop=com.daudio.app.dipo
 target=/system/lib/libCarPlayConverter.so
 source=files/libCarPlayConverter.so
 
-[patch.13]
-target=/system/lib/libautoreceiver_infobank.so
-engine=exec
-tool=bin/lp-lib
-args=recv
-stop=com.daudio.app.dipo
-
-[patch.14]
-target=/system/framework/automotive-service.odex
-engine=exec
-tool=bin/lp-bar
-optional=1
 
 ; Hide all Heads Up/top banner notifications (BT, CarPlay, USB debug, stock OSD, etc.)
 [patch.15]
