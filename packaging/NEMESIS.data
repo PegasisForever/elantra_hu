@@ -1,0 +1,16 @@
+[nemesis]
+version=1.2
+id=elantra.hu
+name=Elantra HU
+type=application
+package-version=1.1
+short-desc="Custom Elantra N home screen: gauges, telemetry, now playing."
+detailed-desc="First-screen prototype for the 2026 Elantra N: live speed, G-force, oil/coolant/boost, now playing, and clock."
+os=any
+models=any
+
+[app.0]
+kind=apk
+path=app/ElantraHU.apk
+package=com.elantra.hu
+component=com.elantra.hu/.MainActivity

@@ -52,7 +52,6 @@ class Readout extends View {
         scale.setTypeface(Ui.medium(context));
         scale.setTextSize(18);
         scale.setTextAlign(Paint.Align.RIGHT);
-        scale.setColor(Palette.TEXT_DIM);
         scale.setStrokeWidth(2);
         scale.setShadowLayer(4, 0, 1, 0xFF000000);
         small.setTypeface(Ui.medium(context));
@@ -106,8 +105,11 @@ class Readout extends View {
         for (int i = 1; i < INTERVALS; i++) {
             float v = min + (float) (max - min) * i / INTERVALS;
             boolean labelled = i % labelEvery == 0;
-            canvas.drawLine(w - (labelled ? 12 : 6), y(v), w, y(v), scale);
-            if (labelled) drawShadowed(canvas, Integer.toString(Math.round(v)), w - 17, y(v) + 6.5f, scale);
+            int y = Math.round(y(v)); // on whole pixels so all marks look equally sharp
+            scale.setColor(Palette.SEGMENT_OFF);
+            canvas.drawLine(w - (labelled ? 12 : 6), y, w, y, scale);
+            scale.setColor(Palette.TEXT_DIM);
+            if (labelled) drawShadowed(canvas, Integer.toString(Math.round(v)), w - 17, y + 6.5f, scale);
         }
     }
 

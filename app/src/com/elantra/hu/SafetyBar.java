@@ -49,7 +49,11 @@ class SafetyBar extends SegmentStrip {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        for (int i = MIN * STEPS / 10; fits((float) i / STEPS); i++) segment(canvas, i, TOP, BOTTOM);
+        int handle = wanted * STEPS / 10; // always on a segment
+        for (int i = MIN * STEPS / 10; fits((float) i / STEPS); i++) {
+            // The handle replaces its segment and the ones next to it, for clear space around it.
+            if (Math.abs(i - handle) > 1) segment(canvas, i, TOP, BOTTOM);
+        }
         for (int factor = 2; factor <= 5; factor++) {
             tick(canvas, factor * STEPS);
             mark(canvas, Integer.toString(factor), factor, ABOVE_BASELINE,
@@ -59,9 +63,8 @@ class SafetyBar extends SegmentStrip {
         unit(canvas, "safety", ABOVE_BASELINE);
 
         float at = wanted / 10f;
-        segment(canvas, at, HANDLE_TOP, HANDLE_BOTTOM, 11, Palette.SURFACE); // clear space around it
         segment(canvas, at, HANDLE_TOP, HANDLE_BOTTOM, 5, Palette.TEXT);
-        mark(canvas, wanted / 10 + "." + wanted % 10, Math.max(at, 1.12f), BELOW_BASELINE + 2, Palette.TEXT);
+        mark(canvas, wanted / 10 + "." + wanted % 10, Math.max(at, 1.25f), BELOW_BASELINE + 2, Palette.TEXT);
     }
 
     /** Extends a segment both ways. */

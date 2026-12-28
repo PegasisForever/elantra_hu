@@ -2,14 +2,18 @@
 # Builds out/hello.apk directly with the SDK tools (no Gradle).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; source "$ROOT/tools/env.sh"
-B="$ROOT/out/build"; rm -rf "$B"; mkdir -p "$B/classes"
+B="$ROOT/out/build"; rm -rf "$B"; mkdir -p "$B/classes" "$B/stubs"
 aapt() { "$BUILD_TOOLS/aapt2" "$@"; }
 aapt compile --dir "$ROOT/app/res" -o "$B/res.zip"
 aapt link -o "$B/u.apk" -I "$ANDROID_JAR" --manifest "$ROOT/app/AndroidManifest.xml" \
   -A "$ROOT/app/assets" --java "$B/gen" "$B/res.zip"
+# Compile-only OEM declarations (not packaged into the APK).
+find "$ROOT/app/stubs" -name '*.java' -print0 | xargs -0 javac -nowarn -Xlint:-options -source 8 -target 8 \
+  -bootclasspath "$ANDROID_JAR" -d "$B/stubs"
 find "$ROOT/app/src" "$B/gen" -name '*.java' -print0 | xargs -0 javac -nowarn -Xlint:-options -source 8 -target 8 \
-  -bootclasspath "$ANDROID_JAR" -d "$B/classes"
-find "$B/classes" -name '*.class' -print0 | xargs -0 "$BUILD_TOOLS/d8" --min-api 19 --lib "$ANDROID_JAR" --output "$B"
+  -bootclasspath "$ANDROID_JAR" -classpath "$B/stubs" -d "$B/classes"
+find "$B/classes" -name '*.class' -print0 | xargs -0 "$BUILD_TOOLS/d8" --min-api 19 --lib "$ANDROID_JAR" \
+  --classpath "$B/stubs" --output "$B"
 (cd "$B" && python3 -c "import zipfile;zipfile.ZipFile('u.apk','a',zipfile.ZIP_DEFLATED).write('classes.dex')")
 "$BUILD_TOOLS/zipalign" -f 4 "$B/u.apk" "$B/a.apk"
 K="$HOME/.android/debug.keystore"

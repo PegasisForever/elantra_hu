@@ -1,6 +1,7 @@
 package com.elantra.hu;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.widget.ImageView;
@@ -34,5 +35,14 @@ class NowPlaying extends LinearLayout {
     void setTrack(String name, int thumbnailRes) {
         title.setText(name);
         thumbnail.setImageResource(thumbnailRes);
+    }
+
+    void setTrack(String name, Bitmap thumbnailBitmap) {
+        title.setText(name == null ? "No music" : name);
+        if (thumbnailBitmap == null) {
+            thumbnail.setImageResource(R.drawable.album_placeholder);
+        } else {
+            thumbnail.setImageBitmap(thumbnailBitmap);
+        }
     }
 }

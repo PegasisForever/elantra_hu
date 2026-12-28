@@ -7,9 +7,9 @@ import android.widget.Toast;
 
 /**
  * Track app: G force meter, then oil | coolant, then boost | launch control over N Settings.
- * Values are placeholders and the buttons are not wired to the car.
+ * Live values come from CarNModeFeed; DemoData is used only when no live speed feed exists (emulator).
  */
-class TrackApp extends LinearLayout {
+class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
     private static final int LINE = 2, INSET = 20;
     private static final int METER_ROW = 232, ROW = 160; // 232 + 2 * 160 + 2 lines = 556
 
@@ -17,10 +17,12 @@ class TrackApp extends LinearLayout {
     private final Readout oil, coolant, boost;
     private int demoTime;
     private boolean forceHeld;
+    private boolean demo;
 
     private final Runnable demoTick = new Runnable() {
         @Override
         public void run() {
+            if (!demo) return;
             addDemoSample();
             float[] g = DemoData.force(demoTime);
             if (!forceHeld) gForce.animateTo(g[0], g[1], 1000);
@@ -61,12 +63,16 @@ class TrackApp extends LinearLayout {
         buttons.addView(launchButton, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         buttons.addView(settings, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         addRow(boost, buttons, ROW);
+    }
 
-        for (int i = 0; i < Readout.HISTORY; i++) {
-            addDemoSample();
-            float[] g = DemoData.force(demoTime);
-            gForce.setForce(g[0], g[1]);
-        }
+    /** Emulator/demo fallback when no factory telemetry is present. */
+    void startDemo() {
+        if (demo) return;
+        demo = true;
+        for (int i = 0; i < Readout.HISTORY; i++) addDemoSample();
+        float[] g = DemoData.force(demoTime);
+        gForce.setForce(g[0], g[1]);
+        postDelayed(demoTick, 1000);
     }
 
     /** Moves the dot to a given force and stops the demo from driving it. */
@@ -75,17 +81,31 @@ class TrackApp extends LinearLayout {
         gForce.animateTo(lateral, longitudinal, 300);
     }
 
+    @Override public void onOil(float celsius) {
+        if (demo) return;
+        oil.addSample(celsius);
+    }
+
+    @Override public void onCoolant(float celsius) {
+        if (demo) return;
+        coolant.addSample(celsius);
+    }
+
+    @Override public void onBoost(float psi) {
+        if (demo) return;
+        boost.addSample(psi);
+    }
+
+    @Override public void onGForce(float lateral, float longitudinal) {
+        if (demo) return;
+        gForce.setForce(lateral, longitudinal);
+    }
+
     private void addDemoSample() {
         oil.addSample(DemoData.oil(demoTime));
         coolant.addSample(DemoData.coolant(demoTime));
         boost.addSample(DemoData.boost(demoTime));
         demoTime++;
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        postDelayed(demoTick, 1000);
     }
 
     @Override
