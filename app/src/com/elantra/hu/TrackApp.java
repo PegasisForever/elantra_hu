@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 /**
- * Track app: G force meter, then oil | coolant, then boost | launch control over N Settings.
+ * Track app: G force meter, then oil | boost, then coolant | launch control over N Settings.
  * Live values come from CarNModeFeed; DemoData is used only when no live speed feed exists (emulator).
  */
 class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
@@ -50,11 +50,11 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
         addLine(this);
 
         oil = new Readout(context, "Oil", "°C", 0, 60, 140, 3);
-        coolant = new Readout(context, "Coolant", "°C", INSET, 60, 140, 3);
-        addRow(oil, coolant, ROW);
+        boost = new Readout(context, "Boost", "psi", INSET, 0, 24, 5);
+        addRow(oil, boost, ROW);
         addLine(this);
 
-        boost = new Readout(context, "Boost", "psi", 0, 0, 24, 5);
+        coolant = new Readout(context, "Coolant", "°C", 0, 60, 140, 3);
         View launchButton = launch.button(context, Ui.BUTTON_SPACING, Ui.BUTTON_SPACING / 2);
         View settings = Ui.button(context, "N Settings", null, Ui.BUTTON_SPACING / 2, Ui.BUTTON_SPACING);
         settings.setOnClickListener(new OnClickListener() {
@@ -76,7 +76,7 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
         buttons.setOrientation(VERTICAL);
         buttons.addView(launchButton, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         buttons.addView(settings, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        addRow(boost, buttons, ROW);
+        addRow(coolant, buttons, ROW);
     }
 
     /** Emulator/demo fallback when no factory telemetry is present. */
