@@ -127,12 +127,8 @@ class GForceMeter extends View {
     }
 
     private void drawAxes(Canvas canvas) {
-        for (int i = 2; i <= 25; i++)
-            if (i % 10 != 0)
-                drawTick(canvas, i * 0.05f, true);
-        for (int i = 2; i <= 12; i++)
-            if (i % 5 != 0)
-                drawTick(canvas, i * 0.1f, false);
+        drawAxisTicks(canvas, 0.05f, 10, true);
+        drawAxisTicks(canvas, 0.1f, 5, false);
         drawRing(canvas, 0.5f, 9);
         drawRing(canvas, 1, 12);
         stroke.setColor(Palette.TEXT_DIM);
@@ -161,9 +157,21 @@ class GForceMeter extends View {
         canvas.restore();
     }
 
-    private void drawTick(Canvas canvas, float g, boolean sideways) {
+    /** Fits the ticked axis to the full cell width/height, skipping the 0.5 g and 1 g ring marks. */
+    private void drawAxisTicks(Canvas canvas, float stepG, int ringEvery, boolean sideways) {
         float edge = (sideways ? getWidth() : getHeight()) / 2f - 1;
-        float at = Math.min(edge, Math.round(g * (sideways ? PX_PER_G_X : PX_PER_G_Y)));
+        float scale = sideways ? PX_PER_G_X : PX_PER_G_Y;
+        int intervals = Math.max(1, Math.round(edge / (stepG * scale)));
+        float spacing = edge / intervals;
+        for (int i = 2; i <= intervals; i++) {
+            if (i % ringEvery == 0)
+                continue;
+            float at = i == intervals ? edge : Math.round(i * spacing);
+            drawTick(canvas, at / scale, at, sideways);
+        }
+    }
+
+    private void drawTick(Canvas canvas, float g, float at, boolean sideways) {
         for (int side = -1; side <= 1; side += 2) {
             stroke.setColor(isLit(side * g, sideways ? x : y) ? Palette.ACCENT : Palette.SEGMENT_OFF);
             if (sideways)
