@@ -19,7 +19,7 @@ hu launch                start Elantra HU (HOME screen + side panel overlay)
 hu carplay on|off        simulate CarPlay connecting / disconnecting
 hu speed KMH             simulate vehicle speed
 hu g LAT LON             hold a g force (+lat right turn, +lon accelerating)
-hu weather GUST ANGLE TEMP PRESS   simulate weather (angle 0 headwind, 180 tailwind, -1 unknown)
+hu weather GUST ANGLE TEMP PRESS   simulate weather (0 headwind, 90 from right, -90 from left, 180 tailwind, 999 unknown)
 hu odo KM                simulate the odometer
 hu run                    simulate a launch to 210 km/h and back to a stop (30 s)
 hu track "Song name"     simulate the playing track

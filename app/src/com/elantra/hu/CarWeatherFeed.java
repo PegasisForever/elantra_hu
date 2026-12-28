@@ -210,9 +210,7 @@ final class CarWeatherFeed {
             return;
         Integer angle = null;
         if (heading != null) {
-            double d = Math.abs(reading.windDir - heading) % 360;
-            if (d > 180)
-                d = 360 - d;
+            double d = ((reading.windDir - heading + 540) % 360) - 180;
             angle = (int) Math.round(d);
         }
         Weather w = new Weather(reading.gust, angle, reading.temp, reading.pressure);

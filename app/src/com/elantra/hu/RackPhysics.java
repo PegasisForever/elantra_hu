@@ -19,6 +19,7 @@ final class RackPhysics {
         if (w.angle != null)
             return safetyFactor(v, w, w.angle);
         double lowest = Double.MAX_VALUE;
+        // Mirrored directions give the same forces, so 0..180 covers all.
         for (int angle = 0; angle <= 180; angle++)
             lowest = Math.min(lowest, safetyFactor(v, w, angle));
         return lowest;

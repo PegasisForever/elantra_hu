@@ -51,8 +51,9 @@ final class EmulatedCarData implements CarData {
                 forceHeld = true;
                 listener.onGForce(intent.getFloatExtra("lat", 0), intent.getFloatExtra("lon", 0));
             } else if (ACTION_WEATHER.equals(action)) {
-                int angle = intent.getIntExtra("angle", -1);
-                listener.onWeather(new Weather(intent.getIntExtra("gust", 0), angle < 0 ? null : angle,
+                int angle = intent.getIntExtra("angle", 999);
+                listener.onWeather(new Weather(intent.getIntExtra("gust", 0),
+                    angle < -180 || angle > 180 ? null : angle,
                     intent.getIntExtra("temp", 0), intent.getIntExtra("press", 1013)));
             } else if (ACTION_ODOMETER.equals(action)) {
                 listener.onOdometer(intent.getIntExtra("km", 0));
