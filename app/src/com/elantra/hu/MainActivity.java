@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 /**
  * Home screen background: right 1280x720 shows the clock; the custom left 640x720 panel is owned by
@@ -17,11 +18,18 @@ public class MainActivity extends Activity {
     static final int CLOCK_WIDTH = 1280;
     static final int PANEL_HEIGHT = 720;
     private ClockView clock;
+    private boolean carPlayToggleLocked;
     private final Handler statusHandler = new Handler(Looper.getMainLooper());
+    private final Runnable releaseCarPlayToggle = new Runnable() {
+        @Override public void run() {
+            carPlayToggleLocked = false;
+        }
+    };
     private final Runnable statusPoll = new Runnable() {
         @Override public void run() {
             if (clock != null) {
                 boolean connected = CarPlayStatus.isConnected(MainActivity.this);
+                clock.setCarPlayToggleBusy(CarPlaySwitch.isBusy() || carPlayToggleLocked);
                 if (connected) {
                     CarPlayDiagnostics.reset();
                     clock.setCarPlayStatus(true, null);
@@ -30,7 +38,7 @@ public class MainActivity extends Activity {
                     if (CarPlaySwitch.isBusy()) {
                         line = "CarPlay \u00b7 resetting\u2026";
                     } else if (CarPlaySwitch.isOff()) {
-                        line = "CarPlay OFF \u00b7 hotspot off \u00b7 services frozen";
+                        line = "CarPlay OFF";
                     } else {
                         CarPlayDiagnostics.tick(MainActivity.this);
                         line = CarPlayDiagnostics.currentLine();
@@ -51,6 +59,9 @@ public class MainActivity extends Activity {
         FrameLayout right = new FrameLayout(this);
         right.setBackgroundColor(Palette.BACKGROUND);
         clock = new ClockView(this);
+        clock.setOnCarPlayToggleListener(new ClockView.OnCarPlayToggleListener() {
+            @Override public void onCarPlayToggle() { toggleCarPlayFromClock(); }
+        });
         right.addView(clock, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(right, new FrameLayout.LayoutParams(
@@ -58,6 +69,24 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         startService(new Intent(this, OverlayService.class));
+    }
+
+    private void toggleCarPlayFromClock() {
+        if (carPlayToggleLocked || CarPlaySwitch.isBusy()) return;
+        final boolean wantOn = CarPlaySwitch.isOff();
+        carPlayToggleLocked = true;
+        if (clock != null) clock.setCarPlayToggleBusy(true);
+        boolean started = CarPlaySwitch.setEnabled(this, wantOn, new CarPlaySwitch.Callback() {
+            @Override public void onDone(boolean ok) {
+                if (!ok) Toast.makeText(MainActivity.this, "CarPlay reset failed", Toast.LENGTH_SHORT).show();
+                statusHandler.removeCallbacks(releaseCarPlayToggle);
+                statusHandler.postDelayed(releaseCarPlayToggle, ok ? 1000 : 300);
+            }
+        });
+        if (!started) {
+            carPlayToggleLocked = false;
+            if (clock != null) clock.setCarPlayToggleBusy(false);
+        }
     }
 
     @Override

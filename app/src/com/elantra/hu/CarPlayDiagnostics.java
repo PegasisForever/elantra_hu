@@ -146,60 +146,36 @@ final class CarPlayDiagnostics {
 
         String step;
         if (frozen) {
-            step = "services frozen";
+            step = "frozen";
         } else if (procsDown) {
-            step = "services starting";
+            step = "starting services";
         } else if (!apUp) {
             step = "starting hotspot";
         } else if (!client) {
-            step = "hotspot up, waiting phone Wi-Fi";
+            step = "waiting phone Wi-Fi";
         } else if (!btConnected && dConn < 2) {
-            step = "phone on Wi-Fi " + clientIp + ", waiting Bluetooth";
+            step = "waiting Bluetooth";
         } else if (dConn == 1 || (iap2Recent && !ppConnected && dConn < 2)) {
-            step = "iAP2 connected, waiting PhoneProjection";
-        } else if (ppConnected || dConn == 2 || dConn == 3) {
-            step = "PhoneProjection connected, starting CarPlay";
-        } else if (dConn == 4 || dStat == 2) {
-            step = "starting CarPlay session";
+            step = "waiting PhoneProjection";
+        } else if (ppConnected || dConn == 2 || dConn == 3 || dConn == 4 || dStat == 2) {
+            step = "starting CarPlay";
         } else if (btConnected) {
-            step = "Bluetooth connected, waiting iAP2";
+            step = "waiting iAP2";
         } else {
             step = "connecting";
         }
 
         StringBuilder sb = new StringBuilder("CarPlay \u00b7 ").append(step);
-        if (dStat != -999 || dConn != -999) {
-            sb.append(" \u00b7 DIPo ").append(dipoLabel(dStat, dConn));
+        // Only show the raw DIPo code when it is in an abnormal/in-progress state.
+        if (dStat == 2 || dStat == -1 || (dConn >= 2 && dConn <= 3)) {
+            sb.append(" \u00b7 DIPo ").append(dStat).append('/').append(dConn);
         }
         if (recentTimeout || (ppTry > 0 && ppEventAge >= 0 && ppEventAge <= RECENT_MS)) {
             sb.append(" \u00b7 retry ").append(Math.max(ppTry, 0));
-            if (recentTimeout && ppReason >= 0) sb.append(" (r").append(ppReason).append(")");
         } else {
             sb.append(" \u00b7 retry 0");
         }
         return sb.toString();
-    }
-
-    private static String dipoLabel(int stat, int conn) {
-        String s;
-        if (stat == 0) s = "stopped";
-        else if (stat == 1) s = "started";
-        else if (stat == 2) s = "starting";
-        else if (stat == -1) s = "error";
-        else if (stat == -999) s = "";
-        else s = "stat" + stat;
-        String c;
-        if (conn == 0) c = "iAP2 off";
-        else if (conn == 1) c = "iAP2 connected";
-        else if (conn == 2) c = "session init";
-        else if (conn == 3) c = "session started";
-        else if (conn == 4) c = "session activated";
-        else if (conn == 5) c = "finalized";
-        else if (conn == -999) c = "";
-        else c = "conn" + conn;
-        if (s.length() == 0) return c;
-        if (c.length() == 0) return s;
-        return s + "/" + c;
     }
 
     private static String newer(Map<String, String> v, String key1, String age1, String want1,
