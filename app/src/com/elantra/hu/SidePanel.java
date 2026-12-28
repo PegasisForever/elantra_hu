@@ -53,7 +53,7 @@ class SidePanel extends LinearLayout {
 
         addRow(Ui.line(context), 2);
         music = new NowPlaying(context);
-        music.setTrack("No music", R.drawable.album_placeholder);
+        music.clear();
         addRow(music, NowPlaying.HEIGHT);
 
         speedFeed = new CarSpeedFeed(context);

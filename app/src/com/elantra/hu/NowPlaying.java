@@ -32,17 +32,41 @@ class NowPlaying extends LinearLayout {
         addView(title, lp);
     }
 
+    void clear() {
+        title.setText("No music");
+        thumbnail.setVisibility(GONE);
+        thumbnail.setImageDrawable(null);
+    }
+
     void setTrack(String name, int thumbnailRes) {
+        if (isEmpty(name)) {
+            clear();
+            return;
+        }
         title.setText(name);
+        showThumbnail();
         thumbnail.setImageResource(thumbnailRes);
     }
 
     void setTrack(String name, Bitmap thumbnailBitmap) {
-        title.setText(name == null ? "No music" : name);
+        if (isEmpty(name)) {
+            clear();
+            return;
+        }
+        title.setText(name);
+        showThumbnail();
         if (thumbnailBitmap == null) {
             thumbnail.setImageResource(R.drawable.album_placeholder);
         } else {
             thumbnail.setImageBitmap(thumbnailBitmap);
         }
+    }
+
+    private void showThumbnail() {
+        thumbnail.setVisibility(VISIBLE);
+    }
+
+    private static boolean isEmpty(String name) {
+        return name == null || name.trim().isEmpty() || "No music".equals(name);
     }
 }
