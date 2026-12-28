@@ -18,4 +18,27 @@ chmod 755 "$D/state"
 # Keep the stock Sounds of Nature app out of the car; installing this package is enough.
 pm disable com.hkmc.av.app.naturesound >/dev/null 2>&1 || true
 
+# Restore app settings saved by preun.sh before an update removed the old APK.
+PREFS=/data/data/com.elantra.hu/shared_prefs
+BACKUP=/data/local/tmp/elantra.hu-prefs
+if [ -d "$BACKUP" ]; then
+    mkdir -p "$PREFS" || true
+    for f in "$BACKUP"/*; do
+        [ -f "$f" ] || continue
+        cp "$f" "$PREFS/${f##*/}" >/dev/null 2>&1 || true
+    done
+    set -- $(ls -lnd /data/data/com.elantra.hu)
+    uid=$2
+    if [ -n "$uid" ] && [ "$uid" != 0 ]; then
+        chown "$uid:$uid" "$PREFS" >/dev/null 2>&1 || true
+        for f in "$PREFS"/*; do
+            [ -f "$f" ] || continue
+            chown "$uid:$uid" "$f" >/dev/null 2>&1 || true
+            chmod 660 "$f" >/dev/null 2>&1 || true
+        done
+    fi
+    chmod 771 "$PREFS" >/dev/null 2>&1 || true
+    rm -rf "$BACKUP"
+fi
+
 exit 0

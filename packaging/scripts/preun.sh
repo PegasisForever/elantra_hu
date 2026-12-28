@@ -1,4 +1,12 @@
 #!/system/bin/sh
+# Keep app settings across package updates: NEMESIS removes the old APK before installing the new one.
+PREFS=/data/data/com.elantra.hu/shared_prefs
+BACKUP=/data/local/tmp/elantra.hu-prefs
+if [ -d "$PREFS" ]; then
+    rm -rf "$BACKUP"
+    cp -r "$PREFS" "$BACKUP" >/dev/null 2>&1 || true
+fi
+
 # Stop fw's firewall rules and put the built-in projection network back if extnet switched it.
 sh ./svc/fw.sh down
 ST=${EPP_ROOT:-/data/nemesis/epp}/state
