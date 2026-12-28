@@ -16,15 +16,12 @@ class MaintenanceApp extends LinearLayout {
     private static final int CONFIRM_MILLIS = 3000;
     private static final String RESET = "Reset Maintenance", CONFIRM = "Tap Again to Reset";
 
-    // Placeholders until there is a real odometer and a first reset.
-    private static final int MOCK_ODOMETER = 42350, MOCK_KM_SINCE = 4760, MOCK_DAYS_SINCE = 130;
-
     private final SharedPreferences prefs;
     private final Remaining distance, time;
     private final RemainingBar distanceBar, timeBar;
     private final View reset;
-    private int odometer = MOCK_ODOMETER;
-    private boolean confirming;
+    private int odometer;
+    private boolean hasOdometer, confirming;
 
     private final Runnable stopConfirming = new Runnable() {
         @Override
@@ -44,9 +41,6 @@ class MaintenanceApp extends LinearLayout {
         super(context);
         setOrientation(VERTICAL);
         prefs = context.getSharedPreferences("maintenance", Context.MODE_PRIVATE);
-        if (!prefs.contains("odometer")) {
-            save(MOCK_ODOMETER - MOCK_KM_SINCE, System.currentTimeMillis() - MOCK_DAYS_SINCE * 86400000L);
-        }
 
         distance = new Remaining(context, "Distance left", "km");
         distanceBar = new RemainingBar(context, ServiceInterval.KM / 1000, 10, 2, "km", "k");
@@ -56,7 +50,7 @@ class MaintenanceApp extends LinearLayout {
         reset.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (confirming) {
+                if (confirming && hasOdometer) {
                     save(odometer, System.currentTimeMillis());
                     refresh();
                 }
@@ -83,7 +77,13 @@ class MaintenanceApp extends LinearLayout {
     }
 
     void setOdometer(int km) {
+        if (km < 0) return;
         odometer = km;
+        hasOdometer = true;
+        // First real odometer reading starts the service interval.
+        if (!prefs.contains("odometer") || !prefs.contains("date")) {
+            save(odometer, System.currentTimeMillis());
+        }
         refresh();
     }
 
@@ -97,6 +97,13 @@ class MaintenanceApp extends LinearLayout {
 
     private void refresh() {
         long last = prefs.getLong("date", 0);
+        if (!hasOdometer || last == 0) {
+            distance.showEmpty();
+            time.showEmpty();
+            distanceBar.animateTo(0);
+            timeBar.animateTo(0);
+            return;
+        }
         int km = ServiceInterval.kmLeft(prefs.getInt("odometer", 0), odometer);
         int days = ServiceInterval.daysLeft(last, System.currentTimeMillis());
         distance.show(km);
@@ -127,6 +134,7 @@ class MaintenanceApp extends LinearLayout {
         private final Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint large = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int left;
+        private boolean available;
 
         Remaining(Context c, String label, String unit) {
             super(c);
@@ -141,13 +149,26 @@ class MaintenanceApp extends LinearLayout {
 
         void show(int left) {
             this.left = left;
+            available = true;
             large.setColor(left < 0 ? Palette.LIMIT : Palette.TEXT);
+            invalidate();
+        }
+
+        void showEmpty() {
+            available = false;
             invalidate();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             Ui.drawFlush(canvas, label, 0, 36, small);
+            if (!available) {
+                large.setColor(Palette.TEXT_DIM);
+                float end = Ui.drawFlush(canvas, "--", 0, 142, large);
+                canvas.drawText(unit, end + 14, 142, small);
+                large.setColor(Palette.TEXT);
+                return;
+            }
             float end = Ui.drawFlush(canvas, String.format("%,d", Math.abs(left)), 0, 142, large);
             canvas.drawText(left < 0 ? unit + " overdue" : unit, end + 14, 142, small);
         }

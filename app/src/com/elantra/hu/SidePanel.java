@@ -6,17 +6,19 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
 
-/** Left column: speed bar, swipeable app pages (Track, Timer, Rack Mode), now playing. */
+/** Left column: speed bar, swipeable app pages (Track, Timer, Rack, Maintenance), now playing. */
 class SidePanel extends LinearLayout {
     private final SpeedBar speed;
     final TrackApp track;
     final TimerApp timer;
     final RackApp rack;
+    final MaintenanceApp maintenance;
     final NowPlaying music;
 
     private final CarSpeedFeed speedFeed;
     private final CarNModeFeed nModeFeed;
     private final CarWeatherFeed weatherFeed;
+    private final CarOdometerFeed odometerFeed;
     private final CarNowPlaying nowPlaying;
 
     SidePanel(Context context) {
@@ -38,10 +40,12 @@ class SidePanel extends LinearLayout {
             }
         });
         rack.setSpeed(0);
+        maintenance = new MaintenanceApp(context);
         AppPager apps = new AppPager(context);
         apps.addApp(track);
         apps.addApp(timer);
         apps.addApp(rack);
+        apps.addApp(maintenance);
         addView(apps, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
 
         addRow(Ui.line(context), 2);
@@ -52,6 +56,7 @@ class SidePanel extends LinearLayout {
         speedFeed = new CarSpeedFeed(context);
         nModeFeed = new CarNModeFeed(context);
         weatherFeed = new CarWeatherFeed(context);
+        odometerFeed = new CarOdometerFeed(context);
         launch.setController(new LaunchControl.Controller() {
             @Override public boolean request(boolean activate) {
                 return nModeFeed.requestLaunchControl(activate);
@@ -82,6 +87,11 @@ class SidePanel extends LinearLayout {
                 rack.setWeather(weather);
             }
         });
+        odometerFeed.start(new CarOdometerFeed.Listener() {
+            @Override public void onOdometer(int km) {
+                maintenance.setOdometer(km);
+            }
+        });
         nowPlaying.start();
     }
 
@@ -89,6 +99,7 @@ class SidePanel extends LinearLayout {
         speedFeed.stop();
         nModeFeed.stop();
         weatherFeed.stop();
+        odometerFeed.stop();
         nowPlaying.stop();
     }
 
