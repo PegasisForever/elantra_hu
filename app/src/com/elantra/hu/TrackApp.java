@@ -88,7 +88,6 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
         buttons.addView(launchButton, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         buttons.addView(settings, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         addRow(boost, buttons, ROW);
-        postDelayed(liveTick, 1000);
     }
 
     /** Emulator/demo fallback when no factory telemetry is present. */
@@ -136,6 +135,13 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
         coolant.addSample(DemoData.coolant(demoTime));
         boost.addSample(DemoData.boost(demoTime));
         demoTime++;
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        removeCallbacks(liveTick);
+        postDelayed(liveTick, 1000);
     }
 
     @Override
