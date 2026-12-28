@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -39,6 +40,10 @@ public class OverlayService extends Service {
     private WindowManager.LayoutParams lp;
     private SidePanel side;
     private boolean visible = true;
+    private boolean carPlayConnected;
+    private long lastDipoLaunch;
+    private long carPlayLostAt;
+    private long lastHomeLaunch;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private final BroadcastReceiver simulator = new BroadcastReceiver() {
@@ -56,8 +61,10 @@ public class OverlayService extends Service {
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
-            updateVisibility();
-            handler.postDelayed(this, 400);
+            String top = topPackage();
+            updateVisibility(top);
+            updateCarPlayWatchdog(top);
+            handler.postDelayed(this, 500);
         }
     };
 
@@ -121,9 +128,60 @@ public class OverlayService extends Service {
         return null;
     }
 
-    private void updateVisibility() {
+    private void updateCarPlayWatchdog(String top) {
+        boolean connected = CarPlayStatus.isConnected(this);
+        if (connected != carPlayConnected) {
+            carPlayConnected = connected;
+            Log.i(TAG, "CarPlay " + (connected ? "connected" : "disconnected"));
+        }
+        long now = SystemClock.uptimeMillis();
+        if (connected) {
+            carPlayLostAt = 0;
+            // Home button brings our launcher forward; bring CarPlay back on the right side.
+            if (HOME_PKG.equals(top) && now - lastDipoLaunch > 1500) {
+                lastDipoLaunch = now;
+                launchCarPlay();
+            }
+        } else {
+            lastDipoLaunch = 0;
+            if (CARPLAY_PKG.equals(top)) {
+                if (carPlayLostAt == 0) carPlayLostAt = now;
+                if (now - carPlayLostAt > 2500 && now - lastHomeLaunch > 1500) {
+                    lastHomeLaunch = now;
+                    launchHome();
+                }
+            } else {
+                carPlayLostAt = 0;
+            }
+        }
+    }
+
+    private void launchCarPlay() {
+        try {
+            Intent i = new Intent();
+            i.setClassName(CARPLAY_PKG, "com.daudio.app.dipo.ui.DipoActivity");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(i);
+            Log.i(TAG, "opening CarPlay after home");
+        } catch (Throwable t) {
+            Log.w(TAG, "CarPlay launch failed", t);
+        }
+    }
+
+    private void launchHome() {
+        try {
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "home launch failed", t);
+        }
+    }
+
+    private void updateVisibility(String top) {
         if (box == null) return;
-        String top = topPackage();
         boolean show = top == null || HOME_PKG.equals(top) || CARPLAY_PKG.equals(top);
         if (show == visible) return;
         visible = show;

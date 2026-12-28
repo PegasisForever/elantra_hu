@@ -3,6 +3,8 @@ package com.elantra.hu;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -14,6 +16,14 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
     static final int CLOCK_WIDTH = 1280;
     static final int PANEL_HEIGHT = 720;
+    private ClockView clock;
+    private final Handler statusHandler = new Handler(Looper.getMainLooper());
+    private final Runnable statusPoll = new Runnable() {
+        @Override public void run() {
+            if (clock != null) clock.setCarPlayConnected(CarPlayStatus.isConnected(MainActivity.this));
+            statusHandler.postDelayed(this, 500);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -23,7 +33,7 @@ public class MainActivity extends Activity {
 
         FrameLayout right = new FrameLayout(this);
         right.setBackgroundColor(Palette.BACKGROUND);
-        ClockView clock = new ClockView(this);
+        clock = new ClockView(this);
         right.addView(clock, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(right, new FrameLayout.LayoutParams(
@@ -31,6 +41,19 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         startService(new Intent(this, OverlayService.class));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        statusHandler.removeCallbacks(statusPoll);
+        statusPoll.run();
+    }
+
+    @Override
+    protected void onPause() {
+        statusHandler.removeCallbacks(statusPoll);
+        super.onPause();
     }
 
     // The system drops these flags when focus moves to another window (dialogs etc.),

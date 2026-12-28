@@ -15,9 +15,12 @@ import java.util.Calendar;
 class ClockView extends View {
     private static final int TIME_BASELINE = 432;
     private static final int DATE_BASELINE = 524;
+    private static final int STATUS_BASELINE = 602;
 
     private final Paint time = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint date = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint status = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean carPlayConnected = false;
 
     private final BroadcastReceiver timeChanged = new BroadcastReceiver() {
         @Override
@@ -36,6 +39,16 @@ class ClockView extends View {
         date.setTextSize(40);
         date.setTextAlign(Paint.Align.CENTER);
         date.setColor(Palette.TEXT_DIM);
+        status.setTypeface(Ui.medium(context));
+        status.setTextSize(34);
+        status.setTextAlign(Paint.Align.CENTER);
+        status.setColor(Palette.TEXT_DIM);
+    }
+
+    void setCarPlayConnected(boolean connected) {
+        if (carPlayConnected == connected) return;
+        carPlayConnected = connected;
+        invalidate();
     }
 
     @Override
@@ -60,5 +73,8 @@ class ClockView extends View {
         String hhmm = DateFormat.is24HourFormat(getContext()) ? "HH:mm" : "h:mm";
         canvas.drawText(DateFormat.format(hhmm, now).toString(), cx, TIME_BASELINE, time);
         canvas.drawText(DateFormat.format("EEEE, MMMM d", now).toString(), cx, DATE_BASELINE, date);
+        if (!carPlayConnected) {
+            canvas.drawText("CarPlay not connected", cx, STATUS_BASELINE, status);
+        }
     }
 }
