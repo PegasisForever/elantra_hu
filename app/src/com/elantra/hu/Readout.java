@@ -14,14 +14,13 @@ import android.view.View;
  * One grid cell: a label above a large value with its unit, over a time-based graph of the last
  * 3 minutes. Each live reading is stored with its own timestamp, so the graph preserves each
  * signal's native sample frequency and spacing. The graph scrolls smoothly on every display
- * frame, delayed by 1 second behind real time; the large number always shows the latest reading.
+ * frame with no delay; missing time is filled by holding the last known value, and the large
+ * number always shows the latest reading.
  */
 class Readout extends View {
     /** Width of the rolling graph window in milliseconds (3 minutes). */
     static final long WINDOW_MS = 3 * 60 * 1000L;
 
-    private static final long GRAPH_DELAY_MS = 1000L;
-    private static final long ANCHOR_GRACE_MS = 10000L;
     private static final int INITIAL_CAPACITY = 512;
 
     private static final int LABEL_HEIGHT = 18, GAP = 22, VALUE_HEIGHT = 60;
@@ -108,19 +107,9 @@ class Readout extends View {
     }
 
     private void prune(long cutoff) {
-        while (count > 0) {
-            long oldest = timeAt(0);
-            if (oldest >= cutoff) break;
-            // Keep one just-before-window anchor so the line enters the left edge smoothly, but
-            // drop stale samples from a long data gap rather than drawing across the whole graph.
-            if (oldest < cutoff - ANCHOR_GRACE_MS) {
-                dropHead();
-                continue;
-            }
-            if (count > 1 && timeAt(1) >= cutoff) break;
-            if (count == 1) break;
-            dropHead();
-        }
+        // Keep all samples inside the window plus one older sample: its value is the last known
+        // value at the left edge, so the held-value line stays continuous across data gaps.
+        while (count > 1 && timeAt(1) < cutoff) dropHead();
     }
 
     private void dropHead() {
@@ -198,38 +187,57 @@ class Readout extends View {
     private void drawGraph(Canvas canvas) {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
-        long now = SystemClock.uptimeMillis() - GRAPH_DELAY_MS;
+        long now = SystemClock.uptimeMillis();
         long start = now - WINDOW_MS;
 
-        int startIdx = 0;
-        while (startIdx < count && timeAt(startIdx) < start) startIdx++;
-        if (startIdx > 0) startIdx--; // anchor one sample just left of the window
+        if (count == 0) {
+            if (Float.isNaN(latest)) return;
+            drawHeldLine(canvas, w, h, y(latest));
+            return;
+        }
+
+        // Skip everything before the window except the last sample that precedes it; that sample
+        // provides the value held from the left edge until the next reading.
+        int firstVisible = 0;
+        while (firstVisible < count && timeAt(firstVisible) <= start) firstVisible++;
 
         path.rewind();
-        boolean started = false;
-        float firstX = 0, lastX = 0, peak = h;
-        for (int i = startIdx; i < count; i++) {
-            long t = timeAt(i);
-            float x = w - (now - t) * (float) w / WINDOW_MS;
-            float y = y(valueAt(i));
-            if (!started) {
-                path.moveTo(x, y);
-                firstX = x;
-                started = true;
-            } else {
-                path.lineTo(x, y);
-            }
-            lastX = x;
-            if (y < peak) peak = y;
-            if (x > w) break; // samples still inside the 1s delay sit off the right edge
+        float currentY;
+        int i;
+        if (firstVisible == 0) {
+            // History begins inside the window: hold the first known value across the empty left side.
+            currentY = y(valueAt(0));
+            path.moveTo(0f, currentY);
+            float x0 = xFor(timeAt(0), now, w);
+            if (x0 > 0f) path.lineTo(x0, currentY);
+            i = 1;
+        } else {
+            currentY = y(valueAt(firstVisible - 1));
+            path.moveTo(0f, currentY);
+            i = firstVisible;
         }
-        if (!started) return;
+        float peak = currentY;
+
+        for (; i < count; i++) {
+            long t = timeAt(i);
+            if (t > now) break;
+            float x = xFor(t, now, w);
+            if (x < 0f) x = 0f;
+            if (x > w) x = w;
+            if (x > 0f) path.lineTo(x, currentY);
+            float nextY = y(valueAt(i));
+            if (nextY != currentY) path.lineTo(x, nextY);
+            currentY = nextY;
+            if (currentY < peak) peak = currentY;
+        }
+        // Hold the newest known value all the way to the right edge.
+        path.lineTo(w, currentY);
 
         canvas.save();
         canvas.clipRect(0, 0, w, h);
         fillPath.set(path);
-        fillPath.lineTo(lastX, h);
-        fillPath.lineTo(firstX, h);
+        fillPath.lineTo(w, h);
+        fillPath.lineTo(0f, h);
         fillPath.close();
         // Solid at the graph's highest point, fading out towards the bottom of the cell.
         if (shaderHeight != h || shaderPeak != peak) {
@@ -243,6 +251,30 @@ class Readout extends View {
         canvas.restore();
     }
 
+    private float xFor(long time, long now, int width) {
+        return width - (now - time) * (float) width / WINDOW_MS;
+    }
+
+    private void drawHeldLine(Canvas canvas, int w, int h, float y) {
+        canvas.save();
+        canvas.clipRect(0, 0, w, h);
+        path.rewind();
+        path.moveTo(0f, y);
+        path.lineTo(w, y);
+        fillPath.set(path);
+        fillPath.lineTo(w, h);
+        fillPath.lineTo(0f, h);
+        fillPath.close();
+        if (shaderHeight != h || shaderPeak != y) {
+            area.setShader(new LinearGradient(0, y, 0, h,
+                    Palette.GRAPH_AREA, Palette.GRAPH_AREA & 0x00FFFFFF, Shader.TileMode.CLAMP));
+            shaderHeight = h;
+            shaderPeak = y;
+        }
+        canvas.drawPath(fillPath, area);
+        canvas.drawPath(path, line);
+        canvas.restore();
+    }
     /** Draws so the first glyph's ink, not its side bearing, starts at the inset. */
     private float drawFlush(Canvas canvas, String text, float baseline, Paint paint) {
         paint.getTextBounds(text, 0, text.length(), bounds);
