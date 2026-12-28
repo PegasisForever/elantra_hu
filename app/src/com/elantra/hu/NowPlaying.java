@@ -2,6 +2,7 @@ package com.elantra.hu;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.widget.ImageView;
@@ -12,8 +13,11 @@ import android.widget.TextView;
 class NowPlaying extends LinearLayout {
     static final int HEIGHT = 56; // one line of title
 
+    private static final int EMPTY_THUMBNAIL = 0xFF3A3A3C;
+
     private final ImageView thumbnail;
     private final TextView title;
+    private final ColorDrawable emptyThumbnail;
 
     NowPlaying(Context context) {
         super(context);
@@ -21,6 +25,7 @@ class NowPlaying extends LinearLayout {
 
         thumbnail = new ImageView(context);
         thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        emptyThumbnail = new ColorDrawable(EMPTY_THUMBNAIL);
         addView(thumbnail, new LayoutParams(HEIGHT, HEIGHT));
 
         title = Ui.text(context, "", Ui.medium(context), 32, Palette.TEXT);
@@ -38,16 +43,6 @@ class NowPlaying extends LinearLayout {
         thumbnail.setImageDrawable(null);
     }
 
-    void setTrack(String name, int thumbnailRes) {
-        if (isEmpty(name)) {
-            clear();
-            return;
-        }
-        title.setText(name);
-        showThumbnail();
-        thumbnail.setImageResource(thumbnailRes);
-    }
-
     void setTrack(String name, Bitmap thumbnailBitmap) {
         if (isEmpty(name)) {
             clear();
@@ -56,7 +51,7 @@ class NowPlaying extends LinearLayout {
         title.setText(name);
         showThumbnail();
         if (thumbnailBitmap == null) {
-            thumbnail.setImageResource(R.drawable.album_placeholder);
+            thumbnail.setImageDrawable(emptyThumbnail);
         } else {
             thumbnail.setImageBitmap(thumbnailBitmap);
         }

@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
@@ -54,7 +55,7 @@ public class OverlayService extends Service {
             } else if (ACTION_GFORCE.equals(intent.getAction())) {
                 side.track.holdForce(intent.getFloatExtra("lat", 0), intent.getFloatExtra("lon", 0));
             } else if (ACTION_TRACK.equals(intent.getAction())) {
-                side.music.setTrack(intent.getStringExtra("title"), R.drawable.album_placeholder);
+                side.music.setTrack(intent.getStringExtra("title"), (Bitmap) null);
             }
         }
     };
