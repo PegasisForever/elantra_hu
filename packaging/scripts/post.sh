@@ -41,4 +41,18 @@ if [ -d "$BACKUP" ]; then
     rm -rf "$BACKUP"
 fi
 
+# Make Elantra HU the default HOME through the root package service, so an update (which removes
+# the old APK and with it the preferred activity) never leaves the "Select a home app" dialog.
+apk=
+p=$(pm path com.elantra.hu 2>/dev/null)
+case $p in package:*) apk=${p#package:} ;; esac
+if [ -n "$apk" ]; then
+    b=$BOOTCLASSPATH
+    [ -n "$b" ] || while read x y z; do
+        [ "$x" = export ] && [ "$y" = BOOTCLASSPATH ] && b=$z
+    done < /init.environ.rc
+    BOOTCLASSPATH=$b ANDROID_ROOT=/system ANDROID_DATA=/data CLASSPATH="$apk" \
+        /system/bin/app_process /system/bin com.elantra.hu.HomeDefault set >/dev/null 2>&1 || true
+fi
+
 exit 0
