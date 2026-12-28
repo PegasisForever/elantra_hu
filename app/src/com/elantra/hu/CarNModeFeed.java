@@ -159,8 +159,10 @@ final class CarNModeFeed {
         int lon = ((packet[4] & 255) << 8) | (packet[5] & 255);
         if (lat == 0 && lon == 0) return;
         int flags = packet[2] & 255;
-        final float lateral = axis(lat, flags & 0xf, 1);
-        final float longitudinal = axis(lon, flags >>> 4, -1);
+        // The car reports both G-force axes opposite to the app's convention
+        // (lateral positive in a right turn, longitudinal positive accelerating).
+        final float lateral = axis(lat, flags & 0xf, -1);
+        final float longitudinal = axis(lon, flags >>> 4, 1);
         if (Float.isNaN(lateral) && Float.isNaN(longitudinal)) return;
         main.post(new Runnable() {
             @Override public void run() {
