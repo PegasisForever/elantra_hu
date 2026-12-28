@@ -3,10 +3,10 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.37
+package-version=3.38
 short-desc="Elantra N home UI with wireless CarPlay side by side."
-detailed-desc="Custom Elantra N interface with live gauges and now playing on the left, and wireless CarPlay 1280x720 on the right. Includes the projection patches and services in one package."
-changelog="One package: custom UI plus wireless CarPlay layout and patches"
+detailed-desc="Custom Elantra N interface with live gauges and now playing on the left, and wireless CarPlay 1280x720 on the right. Includes the projection patches, SystemUI top-banner suppression, and services in one package."
+changelog="Custom UI, CarPlay layout, patches, top-banner suppression"
 os=any
 models=any
 depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest
@@ -173,3 +173,11 @@ target=/system/framework/automotive-service.odex
 engine=exec
 tool=bin/lp-bar
 optional=1
+
+; Hide all Heads Up/top banner notifications (BT, CarPlay, USB debug, stock OSD, etc.)
+[patch.15]
+target=/system/priv-app/SystemUI.odex
+engine=dex
+app=SystemUI
+pack=files/porter
+stop=com.android.systemui
