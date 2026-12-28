@@ -14,8 +14,8 @@ import android.view.View;
  * One grid cell: a label above a large value with its unit, over a time-based graph of the last
  * 3 minutes. Each live reading is stored with its own timestamp, so the graph preserves each
  * signal's native sample frequency and spacing. The graph scrolls smoothly on every display
- * frame with no delay; missing time is filled by holding the last known value, and the large
- * number always shows the latest reading.
+ * frame with no delay; time after the newest sample holds the last known value, while time
+ * before the oldest sample remains empty, and the large number always shows the latest reading.
  */
 class Readout extends View {
     /** Width of the rolling graph window in milliseconds (3 minutes). */
@@ -203,16 +203,19 @@ class Readout extends View {
 
         path.rewind();
         float currentY;
+        float firstX;
         int i;
         if (firstVisible == 0) {
-            // History begins inside the window: hold the first known value across the empty left side.
+            // History begins inside the window: leave the time before the first sample empty.
             currentY = y(valueAt(0));
-            path.moveTo(0f, currentY);
-            float x0 = xFor(timeAt(0), now, w);
-            if (x0 > 0f) path.lineTo(x0, currentY);
+            firstX = xFor(timeAt(0), now, w);
+            if (firstX < 0f) firstX = 0f;
+            if (firstX > w) firstX = w;
+            path.moveTo(firstX, currentY);
             i = 1;
         } else {
             currentY = y(valueAt(firstVisible - 1));
+            firstX = 0f;
             path.moveTo(0f, currentY);
             i = firstVisible;
         }
@@ -237,7 +240,7 @@ class Readout extends View {
         canvas.clipRect(0, 0, w, h);
         fillPath.set(path);
         fillPath.lineTo(w, h);
-        fillPath.lineTo(0f, h);
+        fillPath.lineTo(firstX, h);
         fillPath.close();
         // Solid at the graph's highest point, fading out towards the bottom of the cell.
         if (shaderHeight != h || shaderPeak != peak) {
