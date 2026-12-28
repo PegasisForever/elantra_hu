@@ -27,6 +27,8 @@ chmod 755 "$D/state"
 
 # Keep the stock Sounds of Nature app out of the car; installing this package is enough.
 pm disable com.hkmc.av.app.naturesound >/dev/null 2>&1 || true
+# Disable the stock right-side split-screen app systemwide (it owns SS_Button_Window/SS_OSD_Window).
+pm disable com.mobis.splitscreen.right >/dev/null 2>&1 || true
 
 # Restore app settings saved by preun.sh before an update removed the old APK.
 PREFS=/data/data/com.elantra.hu/shared_prefs
