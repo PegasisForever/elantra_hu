@@ -3,13 +3,13 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.45
+package-version=3.48
 short-desc="Elantra N home UI with wireless CarPlay side by side."
-detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Includes projection patches, SystemUI banner suppression, hidden user-select auto-login (Pega), OTA blocking, N button reset fix, and services."
-changelog="Merge N button reset fix into Elantra HU"
+detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Includes projection patches, SystemUI banner suppression, hidden user-select auto-login (Pega), OTA blocking, N button reset fix, cold-start seat/wheel heat, and services."
+changelog="Add cold-start heat, handle Celsius climate"
 os=any
 models=any
-depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix
+depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort
 preinstall=scripts/pre.sh
 postinstall=scripts/post.sh
 preuninstall=scripts/preun.sh
@@ -231,3 +231,11 @@ type=hidden
 [setting.14]
 key=calls
 type=hidden
+
+; Hardcoded cold-start comfort: after >10 min off and outside temp <7 C, wheel heat + driver seat heat Low
+[service.4]
+name=comfort
+kind=sh
+path=svc/comfort.sh
+uid=root
+mode=restart
