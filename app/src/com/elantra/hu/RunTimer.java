@@ -1,9 +1,8 @@
 package com.elantra.hu;
 
 /**
- * Times acceleration from a stream of speed samples: 0-100 and 1/4 mile from a standing start, and
- * 100-200 from any pull through 100. Moments between two samples are interpolated.
- * Lifting off ends a run, so ordinary driving is not recorded.
+ * Times acceleration from speed samples: 0-100 and 1/4 mile from a standing start, and 100-200 from
+ * any pull through 100. Moments between samples are interpolated; lifting off ends a run.
  */
 final class RunTimer {
     interface Listener {
@@ -11,27 +10,14 @@ final class RunTimer {
     }
 
     static final int TO_100 = 0, FROM_100_TO_200 = 1, QUARTER_MILE = 2;
-
-    private static final float STANDING_KMH = 0.5f;
-    private static final float LIFT_KMH = 5; // this far below the peak means the run is over
-    private static final long MAX_GAP_MILLIS = 500; // longer without a sample and timing is not reliable
-    private static final long MAX_CREEP_MILLIS = 150; // moving, but still below STANDING_KMH
+    private static final float STANDING_KMH = 0.5f, LIFT_KMH = 5;
+    private static final long MAX_GAP_MILLIS = 500, MAX_CREEP_MILLIS = 150;
     private static final double QUARTER_MILE_M = 402.336;
-
     private final Listener listener;
-    private boolean hasLast, standing;
-    private long lastMs;
-    private float lastKmh;
-
-    private boolean running, startKnown, done100, doneQuarter;
-    private double start, metres;
-    private long firstMs;      // first sample in motion
-    private float firstKmh, peak;
-    private float shown, lastResult; // seconds
-
-    private boolean rolling;   // between 100 and 200
-    private double rollStart;
-    private float rollPeak;
+    private boolean hasLast, standing, running, startKnown, done100, doneQuarter, rolling;
+    private long lastMs, firstMs;
+    private float lastKmh, firstKmh, peak, shown, lastResult, rollPeak;
+    private double start, metres, rollStart;
 
     RunTimer(Listener listener) {
         this.listener = listener;
@@ -45,19 +31,18 @@ final class RunTimer {
         return standing;
     }
 
-    /** Time since the start while running, then the last time reached. */
     float seconds() {
         return shown;
     }
 
     void sample(long ms, float kmh) {
-        if (!hasLast || ms <= lastMs || ms - lastMs > MAX_GAP_MILLIS) {
-            running = rolling = false;
-        } else if (kmh <= STANDING_KMH) {
+        if (!hasLast || ms <= lastMs || ms - lastMs > MAX_GAP_MILLIS || kmh <= STANDING_KMH) {
             running = rolling = false;
         } else {
-            if (standing) begin(ms, kmh);
-            if (running) advance(ms, kmh);
+            if (standing)
+                begin(ms, kmh);
+            if (running)
+                advance(ms, kmh);
             roll(ms, kmh);
         }
         standing = kmh <= STANDING_KMH;
@@ -78,7 +63,6 @@ final class RunTimer {
 
     private void advance(long ms, float kmh) {
         if (!startKnown && ms > firstMs) {
-            // Follow the first acceleration back to 0 km/h to find when the car really moved off.
             startKnown = true;
             if (kmh > firstKmh) {
                 double movedOff = firstMs - firstKmh * (double) (ms - firstMs) / (kmh - firstKmh);
@@ -86,7 +70,6 @@ final class RunTimer {
             }
         }
         shown = (float) ((ms - start) / 1000);
-
         double before = metres;
         metres += (lastKmh + kmh) / 2 / 3.6 * (ms - lastMs) / 1000;
         if (!done100 && kmh >= 100) {
@@ -101,7 +84,8 @@ final class RunTimer {
         peak = Math.max(peak, kmh);
         if (kmh < peak - LIFT_KMH || done100 && doneQuarter) {
             running = false;
-            if (done100 || doneQuarter) shown = lastResult;
+            if (done100 || doneQuarter)
+                shown = lastResult;
         }
     }
 
@@ -116,13 +100,15 @@ final class RunTimer {
             rollStart = crossing(ms, kmh, 100);
             rollPeak = kmh;
         }
-        if (!rolling) return;
+        if (!rolling)
+            return;
         if (kmh >= 200) {
             rolling = false;
             listener.onResult(FROM_100_TO_200, (float) ((crossing(ms, kmh, 200) - rollStart) / 1000));
         }
         rollPeak = Math.max(rollPeak, kmh);
-        if (kmh < 100 || kmh < rollPeak - LIFT_KMH) rolling = false;
+        if (kmh < 100 || kmh < rollPeak - LIFT_KMH)
+            rolling = false;
     }
 
     private double crossing(long ms, float kmh, float target) {

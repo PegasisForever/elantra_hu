@@ -13,24 +13,33 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-/** Shared typography and small view helpers. All sizes are physical pixels. */
+/** Shared typography, paint and view helpers. All sizes are physical pixels. */
 final class Ui {
     static final int BUTTON_SPACING = 10;
-
     private static Typeface light, medium;
 
     static Typeface light(Context c) {
-        if (light == null) light = load(c, "Light");
+        if (light == null)
+            light = load(c, "Light");
         return light;
     }
 
     static Typeface medium(Context c) {
-        if (medium == null) medium = load(c, "Medium");
+        if (medium == null)
+            medium = load(c, "Medium");
         return medium;
     }
 
     private static Typeface load(Context c, String weight) {
         return Typeface.createFromAsset(c.getAssets(), "fonts/SairaSemiCondensed-" + weight + ".ttf");
+    }
+
+    static Paint paint(Context c, boolean light, float size, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(light ? light(c) : medium(c));
+        p.setTextSize(size);
+        p.setColor(color);
+        return p;
     }
 
     static TextView text(Context c, String text, Typeface font, int px, int color) {
@@ -50,26 +59,26 @@ final class Ui {
     }
 
     /**
-     * The returned view is the touch target: it includes the spacing around the visible button.
-     *
-     * @param led shown at the left edge, or null for none; the text is centered in the button either way
+     * Returned view includes spacing around the visible button; optional LED sits at its left edge.
      */
     static FrameLayout button(Context c, String text, Led led, int spaceAbove, int spaceBelow) {
-        FrameLayout target = new FrameLayout(c);
-        FrameLayout b = new FrameLayout(c);
+        FrameLayout target = new FrameLayout(c), b = new FrameLayout(c);
         b.setBackground(buttonBackground());
-        b.setDuplicateParentStateEnabled(true); // show pressed when the target is pressed
-        if (led != null) b.addView(led, new FrameLayout.LayoutParams(Led.WIDTH, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.LEFT));
-        TextView label = Ui.text(c, text, Ui.medium(c), 28, Palette.TEXT);
+        b.setDuplicateParentStateEnabled(true);
+        if (led != null)
+            b.addView(
+                led, new FrameLayout.LayoutParams(Led.WIDTH, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.LEFT));
+        TextView label = text(c, text, medium(c), 28, Palette.TEXT);
         label.setSingleLine(true);
         target.setTag(label);
-        b.addView(label, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        b.addView(label,
+            new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         target.setPadding(BUTTON_SPACING, spaceAbove, BUTTON_SPACING, spaceBelow);
         target.addView(b);
         return target;
     }
 
-    /** @param button made by {@link #button} */
     static void setButtonText(View button, String text) {
         ((TextView) button.getTag()).setText(text);
     }
@@ -88,7 +97,7 @@ final class Ui {
         return d;
     }
 
-    /** Draws so the first glyph's ink, not its side bearing, starts at x. Returns where the ink ends. */
+    /** Draws so the first glyph's ink starts at x and returns where the ink ends. */
     static float drawFlush(Canvas canvas, String text, float x, float baseline, Paint paint) {
         Rect ink = new Rect();
         paint.getTextBounds(text, 0, text.length(), ink);
@@ -96,5 +105,6 @@ final class Ui {
         return x + ink.width();
     }
 
-    private Ui() { }
+    private Ui() {
+    }
 }

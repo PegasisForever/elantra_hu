@@ -62,6 +62,10 @@ Output: `out/elantra.hu-nemesis.zip`. Packaging uses the vendored
 `tools/nemesis/make_nemesis_package.py`; there is no dependency outside this repo
 except the local Android SDK/JDK.
 
+The app compiles with `javac --release 8` against `android-19` and `d8 --min-api 19`
+(Java 8 lambdas are supported and desugared by d8). Java formatting uses the
+repository `.clang-format` (`clang-format -i -style=file:.clang-format ...`).
+
 ## Install on the car
 
 `adb` is at `~/Android/Sdk/platform-tools/adb`. Example:
@@ -121,8 +125,8 @@ Current version chain (tail): 3.53 (54/2.43), 3.54 (55/2.44), 3.55 (56/2.45).
   has no artwork, show a plain dark gray square (`#3A3A3C`), not the old album image.
   Title and artwork update together (see `CarNowPlaying` / `NowPlaying`).
 - **Right split-screen app is disabled systemwide**: `post.sh` runs
-  `pm disable com.mobis.splitscreen.right`. Existing Dipo `addBtnOffScreen` and
-  `SplitScreenHider` calls remain as backup. Do not re-enable the stock right-screen app.
+  `pm disable com.mobis.splitscreen.right`; the Dipo `addBtnOffScreen` patch remains as
+  backup. Do not re-enable the stock right-screen app.
 - **SystemUI banners suppressed** via LivePatch (`AvnStatusBar.ag` no-op); stock
   Sounds of Nature app disabled in `post.sh`.
 - **OTA blocking**: `svc/ota.sh` disables online OTA components/packages but keeps

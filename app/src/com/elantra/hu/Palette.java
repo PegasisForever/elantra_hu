@@ -17,5 +17,6 @@ final class Palette {
     static final int ACCENT = 0xFF7CC0E8;
     static final int SEGMENT_OFF = 0xFF414C57;
 
-    private Palette() { }
+    private Palette() {
+    }
 }

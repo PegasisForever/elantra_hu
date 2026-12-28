@@ -11,9 +11,9 @@ import android.util.Log;
 import java.lang.reflect.Method;
 
 /**
- * Bridge injected into HKMC_DiPO by the LivePatch pack. CarPlayService.registerIntentFilter()
- * calls created(this) once; it registers a receiver for requests from elantra.hu's root remap
- * service and drives CarPlay's own requestUI(String) / onConsumer(CarPlayConsumer, boolean).
+ * Bridge injected into HKMC_DiPO by the LivePatch pack. CarPlayService.registerIntentFilter() calls
+ * created(this) once; it registers a receiver for requests from elantra.hu's root remap service and
+ * drives CarPlay's own requestUI(String) / onConsumer(CarPlayConsumer, boolean).
  */
 public final class CarPlayBridge {
     private static final String TAG = "ElantraRemap";
@@ -24,7 +24,8 @@ public final class CarPlayBridge {
     private static volatile Method requestUI;
     private static boolean registered;
 
-    private CarPlayBridge() { }
+    private CarPlayBridge() {
+    }
 
     public static void created(Object s) {
         try {
@@ -32,16 +33,22 @@ public final class CarPlayBridge {
             requestUI = s.getClass().getMethod("requestUI", String.class);
             final Context c = ((Context) s).getApplicationContext();
             synchronized (CarPlayBridge.class) {
-                if (registered) return;
+                if (registered)
+                    return;
                 registered = true;
                 c.registerReceiver(new BroadcastReceiver() {
-                    @Override public void onReceive(Context x, Intent i) {
+                    @Override
+                    public void onReceive(Context x, Intent i) {
                         final String target = i.getStringExtra("target");
-                        if (target == null) return;
+                        if (target == null)
+                            return;
                         final String key = i.getStringExtra("key");
                         final long delay = i.getLongExtra("delay", 0L);
                         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                            @Override public void run() { request(key, target); }
+                            @Override
+                            public void run() {
+                                request(key, target);
+                            }
                         }, delay);
                     }
                 }, new IntentFilter(ACTION));
@@ -73,14 +80,19 @@ public final class CarPlayBridge {
     /** Press a CarPlayConsumer button (PlayOrPause / Play / Pause / ...), release 100 ms later. */
     static void button(final String key, final Object s, final String name) {
         try {
-            final Class<?> cc = Class.forName("com.daudio.app.dipo.telechips.CarPlayConsumer", false,
-                    s.getClass().getClassLoader());
+            final Class<?> cc =
+                Class.forName("com.daudio.app.dipo.telechips.CarPlayConsumer", false, s.getClass().getClassLoader());
             final Object b = cc.getField(name).get(null);
             final Method on = s.getClass().getMethod("onConsumer", cc, boolean.class);
             on.invoke(s, b, true);
             new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                @Override public void run() {
-                    try { on.invoke(s, b, false); } catch (Throwable t) { Log.e(TAG, key + ": " + name + " up", t); }
+                @Override
+                public void run() {
+                    try {
+                        on.invoke(s, b, false);
+                    } catch (Throwable t) {
+                        Log.e(TAG, key + ": " + name + " up", t);
+                    }
                 }
             }, 100L);
             Log.i(TAG, key + " -> CarPlay " + name);

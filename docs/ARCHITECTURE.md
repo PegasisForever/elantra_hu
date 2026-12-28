@@ -36,12 +36,13 @@ Page order in `SidePanel`:
   synchronization), `NowPlaying` (blank when no track; dark gray `#3A3A3C` square when
   no artwork).
 - **CarPlay runtime**: `CarPlayStatus` (connection detection), `CarPlaySwitch`
-  (spam-safe off/on/reset, disables packages/BT/AP when off), `CarPlayPanel`,
+  (spam-safe off/on/reset, disables packages/BT/AP when off),
   `CarPlayDiagnostics`/`CarPlayDiagRoot` (status line + root probes), `CarPlayRoot`
-  (root off/on helper executed via `packaging/svc/carplay.sh`), `SplitScreenHider`.
-- **Root helpers**: `ColdStartComfort` (hardcoded >10 min off + <7 C -> wheel heat +
-  driver seat heat Low), `HomeDefault` (sets HOME), `ButtonRemapRoot` + `ButtonInput`
-  + `ButtonPresses` + `Native`/`app/native/bmd.c` (hardcoded button remaps).
+  (root off/on helper executed via `packaging/svc/carplay.sh`).
+- **Root helpers**: `Root` (shared binder/process/root-shell helpers),
+  `ColdStartComfort` (hardcoded >10 min off + <7 C -> wheel heat + driver seat heat
+  Low), `HomeDefault` (sets HOME), `ButtonRemapRoot` + `ButtonInput` +
+  `ButtonPresses` + `Native`/`app/native/bmd.c` (hardcoded button remaps).
 - **Stubs**: `app/stubs/com/hkmc/micom/NMode*.java` are compile-only declarations of
   OEM classes, not packaged.
 
@@ -95,7 +96,7 @@ Page order in `SidePanel`:
 
 `tools/package.sh`:
 1. `app/build.sh`: `aapt2 compile/link`, compile stubs, compile `app/src` with
-   `javac -source 8 -target 8 -bootclasspath android-19`, `d8 --min-api 19`, zipalign,
-   sign with debug keystore -> `out/hello.apk`.
+   `javac --release 8 -classpath android-19`, `d8 --min-api 19`, zipalign,
+   sign with debug keystore -> `out/hello.apk`. (Java 8 lambdas are desugared by d8.)
 2. Copy `packaging/` to `out/package/elantra.hu`, add APK at `app/ElantraHU.apk`.
 3. Run vendored `tools/nemesis/make_nemesis_package.py` -> `out/elantra.hu-nemesis.zip`.

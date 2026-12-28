@@ -10,26 +10,17 @@ import android.graphics.Paint;
 import android.view.View;
 import android.widget.LinearLayout;
 
-/** Maintenance app: distance and time left until the next one, and a button to start over. */
+/** Maintenance app: distance and time left until the next service, with double-tap reset. */
 class MaintenanceApp extends LinearLayout {
-    private static final int NUMBER_ROW = 150, BAR_ROW = 84, BUTTON_ROW = 84; // 2 * (150 + 84 + 2) + 84 = 556
-    private static final int CONFIRM_MILLIS = 3000;
+    private static final int NUMBER_ROW = 150, BAR_ROW = 84, BUTTON_ROW = 84, CONFIRM_MILLIS = 3000;
     private static final String RESET = "Reset Maintenance", CONFIRM = "Tap Again to Reset";
-
     private final SharedPreferences prefs;
     private final Remaining distance, time;
     private final RemainingBar distanceBar, timeBar;
     private final View reset;
     private int odometer;
     private boolean hasOdometer, confirming;
-
-    private final Runnable stopConfirming = new Runnable() {
-        @Override
-        public void run() {
-            setConfirming(false);
-        }
-    };
-
+    private final Runnable stopConfirming = () -> setConfirming(false);
     private final BroadcastReceiver dateChanged = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -41,23 +32,18 @@ class MaintenanceApp extends LinearLayout {
         super(context);
         setOrientation(VERTICAL);
         prefs = context.getSharedPreferences("maintenance", Context.MODE_PRIVATE);
-
         distance = new Remaining(context, "Distance left", "km");
         distanceBar = new RemainingBar(context, ServiceInterval.KM / 1000, 10, 2, "km", "k");
         time = new Remaining(context, "Time left", "days");
         timeBar = new RemainingBar(context, ServiceInterval.MONTHS, 15, 1, "months", "");
         reset = Ui.button(context, RESET, null, Ui.BUTTON_SPACING, Ui.BUTTON_SPACING);
-        reset.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (confirming && hasOdometer) {
-                    save(odometer, System.currentTimeMillis());
-                    refresh();
-                }
-                setConfirming(!confirming);
+        reset.setOnClickListener(v -> {
+            if (confirming && hasOdometer) {
+                save(odometer, System.currentTimeMillis());
+                refresh();
             }
+            setConfirming(!confirming);
         });
-
         addRow(distance, NUMBER_ROW);
         addRow(distanceBar, BAR_ROW);
         addRow(Ui.line(context), 2);
@@ -77,22 +63,21 @@ class MaintenanceApp extends LinearLayout {
     }
 
     void setOdometer(int km) {
-        if (km < 0) return;
+        if (km < 0)
+            return;
         odometer = km;
         hasOdometer = true;
-        // First real odometer reading starts the service interval.
-        if (!prefs.contains("odometer") || !prefs.contains("date")) {
+        if (!prefs.contains("odometer") || !prefs.contains("date"))
             save(odometer, System.currentTimeMillis());
-        }
         refresh();
     }
 
-    /** One stray tap must not wipe the record, so resetting takes a second one within a moment. */
     private void setConfirming(boolean confirming) {
         this.confirming = confirming;
         Ui.setButtonText(reset, confirming ? CONFIRM : RESET);
         removeCallbacks(stopConfirming);
-        if (confirming) postDelayed(stopConfirming, CONFIRM_MILLIS);
+        if (confirming)
+            postDelayed(stopConfirming, CONFIRM_MILLIS);
     }
 
     private void refresh() {
@@ -128,11 +113,10 @@ class MaintenanceApp extends LinearLayout {
         super.onDetachedFromWindow();
     }
 
-    /** A large countdown, red once overdue. */
+    /** Large countdown, red once overdue. */
     private static class Remaining extends View {
         private final String label, unit;
-        private final Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint large = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint small, large;
         private int left;
         private boolean available;
 
@@ -140,11 +124,8 @@ class MaintenanceApp extends LinearLayout {
             super(c);
             this.label = label;
             this.unit = unit;
-            small.setTypeface(Ui.medium(c));
-            small.setTextSize(26);
-            small.setColor(Palette.TEXT_DIM);
-            large.setTypeface(Ui.light(c));
-            large.setTextSize(124);
+            small = Ui.paint(c, false, 26, Palette.TEXT_DIM);
+            large = Ui.paint(c, true, 124, Palette.TEXT);
         }
 
         void show(int left) {
