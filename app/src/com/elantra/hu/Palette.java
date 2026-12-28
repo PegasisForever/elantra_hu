@@ -1,7 +1,7 @@
 package com.elantra.hu;
 
 final class Palette {
-    static final int BACKGROUND = 0xFF06080B;
+    static final int BACKGROUND = 0xFF000000;
     static final int SURFACE = 0xFF000000;
     static final int LINE = 0xFF222A32;
     static final int TRACK = 0xFF2A323B;
