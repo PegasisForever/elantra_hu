@@ -29,6 +29,8 @@ class RackApp extends FrameLayout {
     private final View enable;
     private final LinearLayout rows;
     private final SafetyBar safety;
+    private static Weather lastWeather;
+
     private final TopSpeed topSpeed;
     private final WeatherRow weatherRow;
     private Weather weather;
@@ -63,6 +65,7 @@ class RackApp extends FrameLayout {
         prefs = context.getSharedPreferences("rack", Context.MODE_PRIVATE);
         on = prefs.getBoolean("on", false);
         wanted = Math.max(10, Math.min(50, prefs.getInt("factor", 40)));
+        weather = lastWeather;
         enable = toggle("Enable Rack Mode", true);
         addView(enable, new LayoutParams(320, 104, Gravity.CENTER));
         safety = new SafetyBar(context, wanted, tenths -> {
@@ -103,7 +106,10 @@ class RackApp extends FrameLayout {
     }
 
     void setWeather(Weather weather) {
+        if (weather == null)
+            return;
         this.weather = weather;
+        lastWeather = weather;
         safety.animateTo(currentFactor());
         refresh();
     }
