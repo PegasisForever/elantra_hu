@@ -7,15 +7,22 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.view.View;
 
 /**
- * One grid cell: a label above a large value with its unit, over a graph of the last 3 minutes.
- * The graph runs the full width of the cell, with now at the right edge, where marks give its scale.
+ * One grid cell: a label above a large value with its unit, over a time-based graph of the last
+ * 3 minutes. Each live reading is stored with its own timestamp, so the graph preserves each
+ * signal's native sample frequency and spacing. The graph scrolls smoothly on every display
+ * frame, delayed by 1 second behind real time; the large number always shows the latest reading.
  */
 class Readout extends View {
-    /** Samples kept, one per second (3 minutes). */
-    static final int HISTORY = 3 * 60;
+    /** Width of the rolling graph window in milliseconds (3 minutes). */
+    static final long WINDOW_MS = 3 * 60 * 1000L;
+
+    private static final long GRAPH_DELAY_MS = 1000L;
+    private static final long ANCHOR_GRACE_MS = 10000L;
+    private static final int INITIAL_CAPACITY = 512;
 
     private static final int LABEL_HEIGHT = 18, GAP = 22, VALUE_HEIGHT = 60;
 
@@ -30,11 +37,17 @@ class Readout extends View {
     private final Paint area = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final Path fillPath = new Path();
     private final Rect bounds = new Rect();
+    private final Rect visible = new Rect();
 
-    private final float[] samples = new float[HISTORY]; // ring buffer, one slot per second
-    private int next, count;
+    // Time-stamped ring buffer: entries are chronological from head for count samples.
+    private long[] times = new long[INITIAL_CAPACITY];
+    private float[] samples = new float[INITIAL_CAPACITY];
+    private int head, count;
     private float latest = Float.NaN;
+    private float shaderPeak = -1f;
+    private int shaderHeight = -1;
 
     /**
      * @param inset space left of the text, in px
@@ -68,25 +81,74 @@ class Readout extends View {
         line.setStrokeWidth(2);
     }
 
-    /** Updates the displayed reading without advancing the graph; the 1 Hz ticker samples it. */
+    /** Records the latest live reading with its timestamp and updates the large number immediately. */
     void setValue(float value) {
-        latest = value;
-        invalidate();
+        addSampleAt(SystemClock.uptimeMillis(), value);
     }
 
-    /** Appends the latest reading to the 3 minute history. Call once per second. */
-    void sampleLatest() {
-        if (Float.isNaN(latest)) return;
-        addSample(latest);
-    }
-
-    /** Adds a reading and advances the history; used by the demo prefill/clock. */
+    /** Adds a reading at the current time; used by the demo clock. */
     void addSample(float value) {
+        addSampleAt(SystemClock.uptimeMillis(), value);
+    }
+
+    /** Adds a reading at a specific timestamp; used to prefill the demo history. */
+    void addSampleAt(long timeMs, float value) {
         latest = value;
-        samples[next] = value;
-        next = (next + 1) % HISTORY;
-        count = Math.min(count + 1, HISTORY);
+        append(timeMs, value);
         invalidate();
+    }
+
+    private void append(long timeMs, float value) {
+        prune(timeMs - WINDOW_MS);
+        if (count == times.length) grow();
+        int idx = (head + count) % times.length;
+        times[idx] = timeMs;
+        samples[idx] = value;
+        count++;
+    }
+
+    private void prune(long cutoff) {
+        while (count > 0) {
+            long oldest = timeAt(0);
+            if (oldest >= cutoff) break;
+            // Keep one just-before-window anchor so the line enters the left edge smoothly, but
+            // drop stale samples from a long data gap rather than drawing across the whole graph.
+            if (oldest < cutoff - ANCHOR_GRACE_MS) {
+                dropHead();
+                continue;
+            }
+            if (count > 1 && timeAt(1) >= cutoff) break;
+            if (count == 1) break;
+            dropHead();
+        }
+    }
+
+    private void dropHead() {
+        head = (head + 1) % times.length;
+        count--;
+    }
+
+    private void grow() {
+        int oldLength = times.length;
+        long[] newTimes = new long[oldLength * 2];
+        float[] newSamples = new float[oldLength * 2];
+        for (int i = 0; i < count; i++) {
+            int idx = (head + i) % oldLength;
+            newTimes[i] = times[idx];
+            newSamples[i] = samples[idx];
+        }
+        times = newTimes;
+        samples = newSamples;
+        head = 0;
+    }
+
+    /** @param i 0 for the oldest sample kept */
+    private long timeAt(int i) {
+        return times[(head + i) % times.length];
+    }
+
+    private float valueAt(int i) {
+        return samples[(head + i) % times.length];
     }
 
     @Override
@@ -105,15 +167,13 @@ class Readout extends View {
             return;
         }
         large.setColor(Palette.TEXT);
-        float current = Float.isNaN(latest) ? sample(count - 1) : latest;
+        float current = Float.isNaN(latest) ? valueAt(count - 1) : latest;
         String value = Integer.toString(Math.round(current));
         float end = drawFlush(canvas, value, valueBaseline, large);
         drawShadowed(canvas, unit, end + 10, valueBaseline, small);
-    }
 
-    /** @param i 0 for the oldest sample kept */
-    private float sample(int i) {
-        return samples[(next - count + i + HISTORY) % HISTORY];
+        // Keep scrolling at the display's refresh rate while the graph is on screen.
+        if (count > 0 && getGlobalVisibleRect(visible)) postInvalidateOnAnimation();
     }
 
     private float y(float value) {
@@ -136,27 +196,50 @@ class Readout extends View {
     }
 
     private void drawGraph(Canvas canvas) {
-        float w = getWidth(), h = getHeight(), step = w / (HISTORY - 1);
-        float first = w - (count - 1) * step;
-        float peak = h;
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        long now = SystemClock.uptimeMillis() - GRAPH_DELAY_MS;
+        long start = now - WINDOW_MS;
+
+        int startIdx = 0;
+        while (startIdx < count && timeAt(startIdx) < start) startIdx++;
+        if (startIdx > 0) startIdx--; // anchor one sample just left of the window
+
         path.rewind();
-        for (int i = 0; i < count; i++) {
-            float x = first + i * step, y = y(sample(i));
-            peak = Math.min(peak, y);
-            if (i == 0) path.moveTo(x, y);
-            else path.lineTo(x, y);
+        boolean started = false;
+        float firstX = 0, lastX = 0, peak = h;
+        for (int i = startIdx; i < count; i++) {
+            long t = timeAt(i);
+            float x = w - (now - t) * (float) w / WINDOW_MS;
+            float y = y(valueAt(i));
+            if (!started) {
+                path.moveTo(x, y);
+                firstX = x;
+                started = true;
+            } else {
+                path.lineTo(x, y);
+            }
+            lastX = x;
+            if (y < peak) peak = y;
+            if (x > w) break; // samples still inside the 1s delay sit off the right edge
         }
+        if (!started) return;
+
         canvas.save();
         canvas.clipRect(0, 0, w, h);
-        Path outline = new Path(path);
-        path.lineTo(w, h);
-        path.lineTo(first, h);
-        path.close();
+        fillPath.set(path);
+        fillPath.lineTo(lastX, h);
+        fillPath.lineTo(firstX, h);
+        fillPath.close();
         // Solid at the graph's highest point, fading out towards the bottom of the cell.
-        area.setShader(new LinearGradient(0, peak, 0, h,
-                Palette.GRAPH_AREA, Palette.GRAPH_AREA & 0x00FFFFFF, Shader.TileMode.CLAMP));
-        canvas.drawPath(path, area);
-        canvas.drawPath(outline, line);
+        if (shaderHeight != h || shaderPeak != peak) {
+            area.setShader(new LinearGradient(0, peak, 0, h,
+                    Palette.GRAPH_AREA, Palette.GRAPH_AREA & 0x00FFFFFF, Shader.TileMode.CLAMP));
+            shaderHeight = h;
+            shaderPeak = peak;
+        }
+        canvas.drawPath(fillPath, area);
+        canvas.drawPath(path, line);
         canvas.restore();
     }
 

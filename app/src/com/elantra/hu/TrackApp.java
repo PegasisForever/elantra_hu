@@ -3,6 +3,7 @@ package com.elantra.hu;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -21,18 +22,6 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
     private int demoTime;
     private boolean forceHeld;
     private boolean demo;
-
-    /** Samples all three live readouts together once per second, regardless of CAN callback rate. */
-    private final Runnable liveTick = new Runnable() {
-        @Override
-        public void run() {
-            if (demo) return;
-            oil.sampleLatest();
-            coolant.sampleLatest();
-            boost.sampleLatest();
-            postDelayed(this, 1000);
-        }
-    };
 
     private final Runnable demoTick = new Runnable() {
         @Override
@@ -94,7 +83,15 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
     void startDemo() {
         if (demo) return;
         demo = true;
-        for (int i = 0; i < Readout.HISTORY; i++) addDemoSample();
+        int points = (int) (Readout.WINDOW_MS / 1000L);
+        long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < points; i++) {
+            long t = now - (points - 1 - i) * 1000L;
+            oil.addSampleAt(t, DemoData.oil(demoTime));
+            coolant.addSampleAt(t, DemoData.coolant(demoTime));
+            boost.addSampleAt(t, DemoData.boost(demoTime));
+            demoTime++;
+        }
         float[] g = DemoData.force(demoTime);
         gForce.setForce(g[0], g[1]);
         postDelayed(demoTick, 1000);
@@ -138,15 +135,7 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
     }
 
     @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        removeCallbacks(liveTick);
-        postDelayed(liveTick, 1000);
-    }
-
-    @Override
     protected void onDetachedFromWindow() {
-        removeCallbacks(liveTick);
         removeCallbacks(demoTick);
         super.onDetachedFromWindow();
     }
