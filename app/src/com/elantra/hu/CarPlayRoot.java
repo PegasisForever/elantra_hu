@@ -11,11 +11,12 @@ import java.util.List;
 
 /**
  * Root helper (run with app_process from svc/carplay.sh) for the Misc CarPlay on/off switch.
- * off: stops the projection hotspot, freezes the CarPlay/phone-projection/iAP2 processes and
- *      resets the DIPo service status to disconnected.
- * on:  kills the frozen processes so they restart fresh, starts the projection hotspot and starts
- *      the services again; the phone then reconnects CarPlay automatically.
- * No persistent setting or package is changed, so a reboot always returns to normal CarPlay.
+ * off: stops the projection hotspot, disables the three projection packages, kills PhoneProjection
+ *      and freezes the automatically-restarted persistent DIPo/iAP2 leftovers, then resets DIPo.
+ * on:  re-enables the packages, kills the frozen processes so they restart fresh, restores the
+ *      hotspot and starts the services again.
+ * boot: if the packages are still disabled after a reboot, re-enables and starts everything.
+ * Disabled state is only used while the car is running; reboot always returns to normal CarPlay.
  */
 public final class CarPlayRoot {
     private static final String TAG = "ElantraHU";
@@ -32,8 +33,9 @@ public final class CarPlayRoot {
         try {
             if ("off".equals(cmd)) off();
             else if ("on".equals(cmd)) on();
+            else if ("boot".equals(cmd)) boot();
             else {
-                System.err.println("usage: CarPlayRoot off|on");
+                System.err.println("usage: CarPlayRoot off|on|boot");
                 System.exit(2);
             }
         } catch (Throwable t) {
@@ -47,16 +49,28 @@ public final class CarPlayRoot {
     private static void off() throws Exception {
         wifiAp(false);
         for (String app : APPS) {
+            sh("pm disable " + app);
+        }
+        // PhoneProjection is not persistent: with its package disabled it stays dead.
+        // Dipo/iAP2 are persistent system apps and Android restarts them even while disabled,
+        // so freeze the existing processes instead of killing them.
+        for (int pid : pids("com.daudio.app.phoneprojection")) {
+            sh("kill -9 " + pid);
+            Log.i(TAG, "carplay off: stopped phoneprojection pid " + pid);
+        }
+        for (String app : APPS) {
+            if ("com.daudio.app.phoneprojection".equals(app)) continue;
             for (int pid : pids(app)) {
                 sh("kill -STOP " + pid);
-                Log.i(TAG, "carplay off: frozen " + app + " pid " + pid);
+                Log.i(TAG, "carplay off: froze persistent " + app + " pid " + pid);
             }
         }
         dipoReset();
-        Log.i(TAG, "carplay off: done");
+        Log.i(TAG, "carplay off: packages disabled, done");
     }
 
     private static void on() throws Exception {
+        enablePackages();
         for (String app : APPS) {
             for (int pid : pids(app)) {
                 sh("kill -9 " + pid);
@@ -64,13 +78,39 @@ public final class CarPlayRoot {
             }
         }
         dipoReset();
+        startAll();
+        Log.i(TAG, "carplay on: done");
+    }
+
+    private static void boot() throws Exception {
+        String disabled = sh("pm list packages -d");
+        boolean found = false;
+        for (String app : APPS) {
+            if (disabled.contains("package:" + app)) found = true;
+        }
+        if (!found) {
+            Log.i(TAG, "carplay boot: packages already enabled");
+            return;
+        }
+        enablePackages();
+        dipoReset();
+        startAll();
+        Log.i(TAG, "carplay boot: re-enabled disabled packages and started CarPlay");
+    }
+
+    private static void enablePackages() throws Exception {
+        for (String app : APPS) {
+            sh("pm enable " + app);
+        }
+    }
+
+    private static void startAll() throws Exception {
         sh("settings put global wifi_ap_on 1");
         wifiAp(true);
         sh("am startservice -n com.daudio.app.phoneprojection/.service.PhoneProjectionService");
         sh("am startservice -n com.daudio.app.phoneprojection/.wireless.service.WirelessPhoneProjectionService");
         sh("am startservice -n com.daudio.app.dipo/.service.DipoService");
         sh("am startservice -n com.tcc.iap2server/.Iap2Service");
-        Log.i(TAG, "carplay on: done");
     }
 
     /** Start/stop the projection soft AP through the Wi-Fi service (as PhoneProjection does). */

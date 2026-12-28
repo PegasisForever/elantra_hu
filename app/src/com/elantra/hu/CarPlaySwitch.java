@@ -12,10 +12,11 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
 /**
- * Runtime CarPlay on/off switch shared by the Misc button and the overlay watchdog.
- * Off stops the projection AP, freezes the CarPlay services and resets DIPo status; on kills them
- * so they restart, brings the AP back and starts the services. Nothing is persisted: a reboot
- * always returns to normal CarPlay.
+ * Runtime CarPlay on/off switch shared by the Misc button, the clock button and the overlay watchdog.
+ * Off stops the projection AP, disables the three backend packages (freezing the persistent
+ * Dipo/iAP2 leftovers) and resets DIPo status; on re-enables the packages, restarts them, brings
+ * the AP back and starts the services. BootReceiver re-enables anything left disabled after a
+ * reboot, so a reboot always returns to normal CarPlay.
  */
 final class CarPlaySwitch {
     interface Callback {
