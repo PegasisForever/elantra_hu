@@ -3,10 +3,10 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.39
+package-version=3.41
 short-desc="Elantra N home UI with wireless CarPlay side by side."
-detailed-desc="Custom Elantra N interface with live gauges and now playing on the left, and wireless CarPlay 1280x720 on the right. Includes the projection patches, SystemUI top-banner suppression, and services in one package."
-changelog="Custom UI, CarPlay layout, patches, top-banner suppression"
+detailed-desc="Custom Elantra N interface with live gauges and now playing on the left, and wireless CarPlay 1280x720 on the right. Includes the projection patches, SystemUI top-banner suppression, OTA blocking, and services in one package."
+changelog="Custom UI, CarPlay layout, patches, OTA off, no banners"
 os=any
 models=any
 depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest
@@ -181,3 +181,10 @@ engine=dex
 app=SystemUI
 pack=files/porter
 stop=com.android.systemui
+
+[service.2]
+name=ota
+kind=sh
+path=svc/ota.sh
+uid=root
+mode=restart

@@ -55,4 +55,7 @@ if [ -n "$apk" ]; then
         /system/bin/app_process /system/bin com.elantra.hu.HomeDefault set >/dev/null 2>&1 || true
 fi
 
+# Keep the car's own online OTA updates disabled (and fix the missing OTAClient case).
+sh ./svc/ota.sh once >/dev/null 2>&1 || true
+
 exit 0
