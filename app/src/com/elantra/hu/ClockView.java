@@ -19,7 +19,7 @@ class ClockView extends View {
     private static final int DATE_BASELINE = 524;
     private static final int STATUS_BASELINE = 602;
     private static final float BUTTON_RADIUS = 20f;
-    private static final float BUTTON_TOUCH = 28f;
+    private static final float BUTTON_TOUCH = 48f; // large touch area, visual size unchanged
     private static final float BUTTON_GAP = 16f;
 
     interface OnCarPlayToggleListener {
@@ -133,18 +133,24 @@ class ClockView extends View {
         float buttonCy = STATUS_BASELINE - 10f;
         buttonTouch.set(buttonCx - BUTTON_TOUCH, buttonCy - BUTTON_TOUCH,
                 buttonCx + BUTTON_TOUCH, buttonCy + BUTTON_TOUCH);
-        drawPowerButton(canvas, buttonCx, buttonCy);
+        drawRefreshButton(canvas, buttonCx, buttonCy);
     }
 
-    private void drawPowerButton(Canvas canvas, float cx, float cy) {
+    private void drawRefreshButton(Canvas canvas, float cx, float cy) {
         buttonBg.setColor(buttonPressed ? Palette.PRESSED : Palette.BUTTON);
         buttonBg.setAlpha(toggleBusy ? 90 : 255);
         canvas.drawCircle(cx, cy, BUTTON_RADIUS, buttonBg);
 
         buttonIcon.setColor(toggleBusy ? Palette.SEGMENT_OFF : Palette.ACCENT);
-        powerArc.set(cx - 8f, cy - 7f, cx + 8f, cy + 9f);
-        canvas.drawArc(powerArc, -60f, 300f, false, buttonIcon);
-        canvas.drawLine(cx, cy - 10f, cx, cy - 1f, buttonIcon);
+        float r = 8f;
+        powerArc.set(cx - r, cy - r + 1f, cx + r, cy + r + 1f);
+        // Clockwise circular arrow, ending at the top with an arrowhead pointing right.
+        canvas.drawArc(powerArc, -30f, 300f, false, buttonIcon);
+        float px = cx;
+        float py = cy - r + 1f;
+        float tipX = px + 2.5f, tipY = py;
+        canvas.drawLine(tipX, tipY, px - 4f, py - 4.5f, buttonIcon);
+        canvas.drawLine(tipX, tipY, px - 4f, py + 4.5f, buttonIcon);
     }
 
     @Override
