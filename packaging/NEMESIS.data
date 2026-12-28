@@ -3,16 +3,17 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.44
+package-version=3.45
 short-desc="Elantra N home UI with wireless CarPlay side by side."
-detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Includes projection patches, SystemUI banner suppression, hidden user-select auto-login (Pega), OTA blocking, and services."
-changelog="Hide user select, auto-pick Pega, USB fixes"
+detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Includes projection patches, SystemUI banner suppression, hidden user-select auto-login (Pega), OTA blocking, N button reset fix, and services."
+changelog="Merge N button reset fix into Elantra HU"
 os=any
 models=any
-depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest
+depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix
 preinstall=scripts/pre.sh
 postinstall=scripts/post.sh
 preuninstall=scripts/preun.sh
+postuninstall=scripts/postun.sh
 
 [app.0]
 kind=apk
@@ -188,3 +189,45 @@ kind=sh
 path=svc/ota.sh
 uid=root
 mode=restart
+
+; Remember and restore the owner's N1/N2 steering-wheel button modes after a reset
+[service.3]
+name=nbutton
+kind=sh
+path=svc/nbutton.sh
+uid=root
+mode=restart
+
+[setting.0]
+key=enabled
+type=checkbox
+title=Keep My N Buttons
+summary="Choose the modes in the car's Button settings, as always. After a reset they are set again."
+default=1
+applies=service
+
+[setting.1]
+key=status
+type=info
+title=Status
+summary=Starting
+
+[setting.10]
+key=saved-left
+type=hidden
+
+[setting.11]
+key=saved-right
+type=hidden
+
+[setting.12]
+key=notes-left
+type=hidden
+
+[setting.13]
+key=notes-right
+type=hidden
+
+[setting.14]
+key=calls
+type=hidden
