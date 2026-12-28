@@ -157,14 +157,14 @@ class GForceMeter extends View {
         canvas.restore();
     }
 
-    /** Fits the ticked axis to the full cell width/height, skipping the 0.5 g and 1 g ring marks. */
+    /** Fits the ticked axis to the full cell width/height, skipping only the 0.5 g and 1 g ring marks. */
     private void drawAxisTicks(Canvas canvas, float stepG, int ringEvery, boolean sideways) {
         float edge = (sideways ? getWidth() : getHeight()) / 2f - 1;
         float scale = sideways ? PX_PER_G_X : PX_PER_G_Y;
         int intervals = Math.max(1, Math.round(edge / (stepG * scale)));
         float spacing = edge / intervals;
         for (int i = 2; i <= intervals; i++) {
-            if (i % ringEvery == 0)
+            if (i % ringEvery == 0 && i <= ringEvery * 2)
                 continue;
             float at = i == intervals ? edge : Math.round(i * spacing);
             drawTick(canvas, at / scale, at, sideways);
