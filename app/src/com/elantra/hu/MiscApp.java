@@ -30,8 +30,8 @@ class MiscApp extends LinearLayout {
 
     private final Runnable carPlayPoll = new Runnable() {
         @Override public void run() {
-            carPlayLed.setOn(CarPlayStatus.isConnected(context));
-            handler.postDelayed(this, 1000);
+            carPlayLed.setOn(!CarPlaySwitch.isOff());
+            handler.postDelayed(this, 500);
         }
     };
 
@@ -84,21 +84,15 @@ class MiscApp extends LinearLayout {
     }
 
     private void openCarPlay() {
-        if (!CarPlayStatus.isConnected(context)) {
-            Toast.makeText(context, "CarPlay not connected", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            Intent i = new Intent();
-            i.setClassName("com.daudio.app.dipo", "com.daudio.app.dipo.ui.DipoActivity");
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-            context.startActivity(i);
-            Log.i(TAG, "misc: open CarPlay");
-        } catch (Throwable t) {
-            Log.w(TAG, "misc: CarPlay launch failed", t);
-            Toast.makeText(context, "CarPlay is not available", Toast.LENGTH_SHORT).show();
-        }
+        if (CarPlaySwitch.isBusy()) return;
+        boolean wantOn = CarPlaySwitch.isOff();
+        Log.i(TAG, "misc: CarPlay " + (wantOn ? "enable" : "disable"));
+        CarPlaySwitch.setEnabled(context, wantOn, new CarPlaySwitch.Callback() {
+            @Override public void onDone(boolean ok) {
+                if (!ok) Toast.makeText(context, "CarPlay reset failed", Toast.LENGTH_SHORT).show();
+                carPlayLed.setOn(!CarPlaySwitch.isOff());
+            }
+        });
     }
 
     private void openOldHome() {

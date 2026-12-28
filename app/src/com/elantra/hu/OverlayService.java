@@ -129,6 +129,12 @@ public class OverlayService extends Service {
     }
 
     private void updateCarPlayWatchdog(String top) {
+        if (CarPlaySwitch.isOff()) {
+            carPlayConnected = false;
+            carPlayLostAt = 0;
+            lastDipoLaunch = 0;
+            return;
+        }
         boolean connected = CarPlayStatus.isConnected(this);
         if (connected != carPlayConnected) {
             carPlayConnected = connected;
