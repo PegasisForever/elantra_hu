@@ -1,12 +1,15 @@
 #!/system/bin/sh
-# Keep the car's own online OTA updates off. NEMESIS's ota-block toggle targets
-# com.hkmc.system.app.OTAClient, but this Elantra unit does not have that package
-# installed (pm disable fails with "Unknown component"). Disable the update/OTA
-# packages that are actually present instead, skip missing ones, and keep doing
-# so if they get enabled again.
+# Keep the car's own online OTA updates off, without breaking USB updates.
+# NEMESIS's ota-block toggle targets com.hkmc.system.app.OTAClient, but this
+# Elantra unit does not have that package installed (pm disable fails with
+# "Unknown component"). Disable the online OTA components/packages that are
+# present instead. DMClient, uagentd and otaagentd stay enabled because the
+# stock USB update / NEMESIS Option 2 USB installer uses them.
 #   ota.sh once   one check, then exit
 #   ota.sh        keep (the NEMESIS root service)
-PKGS="com.hkmc.system.app.OTAClient com.hkmc.system.app.DMClient com.android.HKMC_ModemFoTAService com.telechips.android.systemupdater"
+PKGS="com.android.HKMC_ModemFoTAService com.telechips.android.systemupdater"
+OTA_PKG="com.hkmc.system.app.OTAClient"
+DM_PKG="com.hkmc.system.app.DMClient"
 FLAG=/data/nemesis/ota_blocked
 say() { echo "$(date '+%m-%d %H:%M:%S') ota: $*"; }
 
@@ -18,9 +21,31 @@ installed() { # pkg
 }
 
 ensure() {
-    local changed=0 f=0 p disabled all
-    all=
+    local changed=0 f=0 p disabled c c_ok
     disabled=$(pm list packages -d 2>/dev/null)
+    # Older versions of this script disabled DMClient; restore it for USB updates.
+    case "
+$disabled
+" in
+        *"
+package:$DM_PKG
+"*)
+            if pm enable "$DM_PKG" >/dev/null 2>&1; then
+                say "re-enabled $DM_PKG for USB updates"
+                disabled=$(pm list packages -d 2>/dev/null)
+            fi ;;
+    esac
+    # Online OTA app (present on other units): mirror NEMESIS ota-block's four
+    # component disables; keep the package itself for USB/update UI.
+    if installed "$OTA_PKG"; then
+        c_ok=0
+        for c in OTAClientAlarmReceiver mof.EventReceiver OTAConnection mof.TAppService; do
+            pm disable "$OTA_PKG/$OTA_PKG.$c" >/dev/null 2>&1 && c_ok=1
+        done
+        if [ $c_ok = 1 ]; then
+            say "ensured $OTA_PKG OTA components disabled"
+        fi
+    fi
     for p in $PKGS; do
         installed "$p" || continue
         case "
@@ -34,16 +59,7 @@ package:$p
             say "disabled $p"
             changed=1
         else
-            # Fallback for the stock NEMESIS target if package-level disable fails.
-            if [ "$p" = "com.hkmc.system.app.OTAClient" ]; then
-                c_ok=0
-                for c in OTAClientAlarmReceiver mof.EventReceiver OTAConnection mof.TAppService; do
-                    pm disable "$p/$p.$c" >/dev/null 2>&1 && c_ok=1
-                done
-                if [ $c_ok = 1 ]; then say "disabled $p components"; changed=1; fi
-            else
-                say "could not disable $p"
-            fi
+            say "could not disable $p"
         fi
         am force-stop "$p" >/dev/null 2>&1
     done
