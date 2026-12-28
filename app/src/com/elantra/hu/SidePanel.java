@@ -38,6 +38,11 @@ class SidePanel extends LinearLayout {
 
         speedFeed = new CarSpeedFeed(context);
         nModeFeed = new CarNModeFeed(context);
+        launch.setController(new LaunchControl.Controller() {
+            @Override public boolean request(boolean activate) {
+                return nModeFeed.requestLaunchControl(activate);
+            }
+        });
         nowPlaying = new CarNowPlaying(context, new CarNowPlaying.Listener() {
             @Override public void onTrack(String title, Bitmap art) {
                 music.setTrack(title, art);

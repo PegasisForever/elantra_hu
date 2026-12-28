@@ -6,4 +6,5 @@ public class NModeListener {
     public void onGForceDataReceived(byte[] packet) {}
     public void onOilCoolantTemperature(byte[] packet) {}
     public void onNAddInfoReceived(byte[] packet) {}
+    public void onPerformanceOption(byte[] packet) {}
 }

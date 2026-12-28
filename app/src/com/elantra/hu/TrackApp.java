@@ -17,6 +17,7 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
 
     private final GForceMeter gForce;
     private final Readout oil, coolant, boost;
+    private final LaunchControl launchControl;
     private int demoTime;
     private boolean forceHeld;
     private boolean demo;
@@ -34,6 +35,7 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
 
     TrackApp(Context context, LaunchControl launch) {
         super(context);
+        this.launchControl = launch;
         setOrientation(VERTICAL);
 
         gForce = new GForceMeter(context);
@@ -110,6 +112,10 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
     @Override public void onGForce(float lateral, float longitudinal) {
         if (demo) return;
         gForce.setForce(lateral, longitudinal);
+    }
+
+    @Override public void onLaunchControl(boolean active, int rpmRaw) {
+        launchControl.setActive(active);
     }
 
     private void addDemoSample() {

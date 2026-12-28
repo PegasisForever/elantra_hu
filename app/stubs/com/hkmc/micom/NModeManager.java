@@ -7,4 +7,5 @@ public class NModeManager {
     public NModeManager(Context context) {}
     public void registerNModeListener(NModeListener listener) {}
     public void unregisterNModeListener(NModeListener listener) {}
+    public void requestPerformanceOption(byte[] option) {}
 }
