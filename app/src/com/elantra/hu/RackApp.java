@@ -228,7 +228,8 @@ class RackApp extends FrameLayout {
                 return;
             }
             large.setTextSize(200);
-            float end = Ui.drawFlush(canvas, "" + speed, 0, 214, large);
+            String value = speed == RackPhysics.MAX_SPEED ? "140+" : "" + speed;
+            float end = Ui.drawFlush(canvas, value, 0, 214, large);
             canvas.drawText("km/h", end + 14, 214, small);
         }
     }
