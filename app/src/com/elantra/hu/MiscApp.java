@@ -17,7 +17,7 @@ import java.io.InputStreamReader;
 /** Misc page: head-unit system shortcuts and CarPlay. */
 class MiscApp extends LinearLayout {
     private static final String TAG = "ElantraHU";
-    private static final int OUTER_ROW = 142, INNER_ROW = 136; // 2 * 142 + 2 * 136 = 556
+    private static final int TOP_ROW = 112, ROW = 111; // 112 + 4 * 111 = 556
     private static final int GAP = Ui.BUTTON_SPACING, HALF_GAP = GAP / 2;
     private static final int CONFIRM_MILLIS = 3000;
     private static final String REBOOT = "Reboot", REBOOT_CONFIRM = "Tap Again to Reboot";
@@ -59,7 +59,7 @@ class MiscApp extends LinearLayout {
                 openCarPlay();
             }
         });
-        addRow(carPlayButton, OUTER_ROW);
+        addRow(carPlayButton, TOP_ROW);
 
         View oldHome = Ui.button(context, "Stock Home", null, HALF_GAP, HALF_GAP);
         oldHome.setOnClickListener(new OnClickListener() {
@@ -67,7 +67,7 @@ class MiscApp extends LinearLayout {
                 openOldHome();
             }
         });
-        addRow(oldHome, INNER_ROW);
+        addRow(oldHome, ROW);
 
         View oldSettings = Ui.button(context, "Stock Setup", null, HALF_GAP, HALF_GAP);
         oldSettings.setOnClickListener(new OnClickListener() {
@@ -75,9 +75,17 @@ class MiscApp extends LinearLayout {
                 openOldSettings();
             }
         });
-        addRow(oldSettings, INNER_ROW);
+        addRow(oldSettings, ROW);
 
-        rebootButton = Ui.button(context, REBOOT, null, HALF_GAP, GAP);
+        View nemesis = Ui.button(context, "NEMESIS Settings", null, HALF_GAP, HALF_GAP);
+        nemesis.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                openNemesisSettings();
+            }
+        });
+        addRow(nemesis, ROW);
+
+        rebootButton = Ui.button(context, REBOOT, null, HALF_GAP, HALF_GAP);
         rebootButton.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
                 if (confirmingReboot) {
@@ -88,7 +96,7 @@ class MiscApp extends LinearLayout {
                 }
             }
         });
-        addRow(rebootButton, OUTER_ROW);
+        addRow(rebootButton, ROW);
     }
 
     private void openCarPlay() {
@@ -137,6 +145,28 @@ class MiscApp extends LinearLayout {
         } catch (Throwable t) {
             Log.w(TAG, "misc: stock home unavailable", t);
             Toast.makeText(context, "Stock Home is not available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openNemesisSettings() {
+        try {
+            Intent i = new Intent();
+            i.setComponent(new ComponentName("com.nemesis.manager", "com.nemesis.manager.MainActivity"));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            context.startActivity(i);
+            Log.i(TAG, "misc: open NEMESIS settings");
+        } catch (Throwable t) {
+            try {
+                Intent launch = context.getPackageManager().getLaunchIntentForPackage("com.nemesis.manager");
+                if (launch == null) throw new Exception("no NEMESIS manager");
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(launch);
+                Log.i(TAG, "misc: open NEMESIS settings (launch intent)");
+            } catch (Throwable t2) {
+                Log.w(TAG, "misc: NEMESIS settings unavailable", t2);
+                Toast.makeText(context, "NEMESIS Settings is not available", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
