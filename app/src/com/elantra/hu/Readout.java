@@ -77,14 +77,21 @@ class Readout extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (count == 0) return;
-        drawGraph(canvas);
+        if (count > 0) drawGraph(canvas);
         drawScale(canvas);
 
         int top = (getHeight() - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
         int valueBaseline = top + LABEL_HEIGHT + GAP + VALUE_HEIGHT;
-        String value = Integer.toString(Math.round(sample(count - 1)));
         drawFlush(canvas, label, top + LABEL_HEIGHT, small);
+        if (count == 0) {
+            // Before the first live reading arrives, keep the cell's layout and show a neutral placeholder.
+            large.setColor(Palette.TEXT_DIM);
+            float end = drawFlush(canvas, "--", valueBaseline, large);
+            drawShadowed(canvas, unit, end + 10, valueBaseline, small);
+            return;
+        }
+        large.setColor(Palette.TEXT);
+        String value = Integer.toString(Math.round(sample(count - 1)));
         float end = drawFlush(canvas, value, valueBaseline, large);
         drawShadowed(canvas, unit, end + 10, valueBaseline, small);
     }
