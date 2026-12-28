@@ -14,4 +14,8 @@ chmod 755 /data/nemesis "$D" "$D/switches" "$D/logs" 2>/dev/null
 chmod 644 "$D/settings"
 chown 1000:1000 "$D/state" 2>/dev/null
 chmod 755 "$D/state"
+
+# Keep the stock Sounds of Nature app out of the car; installing this package is enough.
+pm disable com.hkmc.av.app.naturesound >/dev/null 2>&1 || true
+
 exit 0
