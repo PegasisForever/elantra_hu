@@ -15,6 +15,7 @@ hu text "some text"      type text
 hu key NAME|CODE         e.g. HOME, BACK, ENTER, APP_SWITCH
 hu ui                    list on-screen elements: center x,y / text / id / desc
 hu install [apk]         install (default out/hello.apk)
+hu launch                start Elantra HU (HOME screen + side panel overlay)
 hu carplay on|off        simulate CarPlay connecting / disconnecting
 hu speed KMH             simulate vehicle speed
 hu g LAT LON             hold a g force (+lat right turn, +lon accelerating)
@@ -64,6 +65,7 @@ for n in E.parse(sys.argv[1]).iter('node'):
 Y
   ;;
  install) a install -r "${1:-$OUT/hello.apk}";;
+ launch) a shell am start -n com.elantra.hu/.MainActivity >/dev/null;;
  carplay)
   case "${1:-}" in on) v=true;; off) v=false;; *) usage; exit 1;; esac
   a shell am broadcast -a com.elantra.hu.CARPLAY --ez connected "$v" >/dev/null;;

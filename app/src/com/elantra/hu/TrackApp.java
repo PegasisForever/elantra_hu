@@ -3,31 +3,19 @@ package com.elantra.hu;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 /**
  * Track page: G force meter, oil | boost, coolant | launch control over N Settings. Live values
- * come from CarNModeFeed; DemoData is used only when no live speed feed exists (emulator).
+ * come from the CarData source.
  */
-class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
+class TrackApp extends LinearLayout {
     private static final int LINE = 2, INSET = 20, METER_ROW = 232, ROW = 160;
     private GForceMeter gForce;
     private final Readout oil, coolant, boost;
     private final LaunchControl launchControl;
-    private int demoTime;
-    private boolean forceHeld, demo;
-    private final Runnable demoTick = () -> {
-        if (!demo)
-            return;
-        addDemoSample();
-        float[] g = DemoData.force(demoTime);
-        if (!forceHeld)
-            gForce.animateTo(g[0], g[1], 1000);
-        scheduleDemo();
-    };
 
     TrackApp(Context context, LaunchControl launch) {
         super(context);
@@ -62,74 +50,24 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
         addRow(coolant, buttons, ROW);
     }
 
-    private void scheduleDemo() {
-        postDelayed(demoTick, 1000);
+    void onOil(float celsius) {
+        oil.setValue(celsius);
     }
 
-    /** Emulator/demo fallback when no factory telemetry is present. */
-    void startDemo() {
-        if (demo)
-            return;
-        demo = true;
-        int points = (int) (Readout.WINDOW_MS / 1000L);
-        long now = SystemClock.uptimeMillis();
-        for (int i = 0; i < points; i++) {
-            long t = now - (points - 1 - i) * 1000L;
-            oil.addSampleAt(t, DemoData.oil(demoTime));
-            coolant.addSampleAt(t, DemoData.coolant(demoTime));
-            boost.addSampleAt(t, DemoData.boost(demoTime));
-            demoTime++;
-        }
-        float[] g = DemoData.force(demoTime);
-        gForce.setForce(g[0], g[1]);
-        scheduleDemo();
+    void onCoolant(float celsius) {
+        coolant.setValue(celsius);
     }
 
-    void holdForce(float lateral, float longitudinal) {
-        forceHeld = true;
-        gForce.animateTo(lateral, longitudinal, 300);
+    void onBoost(float psi) {
+        boost.setValue(psi);
     }
 
-    @Override
-    public void onOil(float celsius) {
-        if (!demo)
-            oil.setValue(celsius);
+    void onGForce(float lateral, float longitudinal) {
+        gForce.setForce(lateral, longitudinal);
     }
 
-    @Override
-    public void onCoolant(float celsius) {
-        if (!demo)
-            coolant.setValue(celsius);
-    }
-
-    @Override
-    public void onBoost(float psi) {
-        if (!demo)
-            boost.setValue(psi);
-    }
-
-    @Override
-    public void onGForce(float lateral, float longitudinal) {
-        if (!demo)
-            gForce.setForce(lateral, longitudinal);
-    }
-
-    @Override
-    public void onLaunchControl(boolean active, int rpmRaw) {
+    void onLaunchControl(boolean active, int rpmRaw) {
         launchControl.setActive(active);
-    }
-
-    private void addDemoSample() {
-        oil.addSample(DemoData.oil(demoTime));
-        coolant.addSample(DemoData.coolant(demoTime));
-        boost.addSample(DemoData.boost(demoTime));
-        demoTime++;
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        removeCallbacks(demoTick);
-        super.onDetachedFromWindow();
     }
 
     private void addRow(View left, View right, int height) {

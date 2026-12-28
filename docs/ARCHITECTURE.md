@@ -30,11 +30,15 @@ Page order in `SidePanel`:
   `RunTimer`, `MaintenanceApp` + `ServiceInterval` + `RemainingBar`, `MiscApp`.
 - **Shared UI**: `Palette`, `Ui`, `Readout`, `SegmentStrip`, `SpeedBar`, `GForceMeter`,
   `Hull`, `Led`, `DemoData`, `LaunchControl`, `Weather`.
-- **Vehicle/media feeds**: `CarSpeedFeed`, `CarNModeFeed` (N Mode/G-force/boost/oil/
-  coolant), `CarWeatherFeed` (climate + Open-Meteo over car modem), `CarOdometerFeed`
-  (BCM/HEV odometer), `CarNowPlaying` (head-unit widgetupdate broadcasts + CarPlay art
+- **Vehicle/media data**: `CarData` is the source interface consumed by `SidePanel`;
+  `CarEnvironment` selects `FactoryCarData` on the head unit or `EmulatedCarData` on the
+  AVD. Factory feeds: `CarSpeedFeed`, `CarNModeFeed` (N Mode/G-force/boost/oil/coolant),
+  `CarWeatherFeed` (climate + Open-Meteo over car modem), `CarOdometerFeed` (BCM/HEV
+  odometer), `CarNowPlaying` (head-unit widgetupdate broadcasts + CarPlay art
   synchronization), `NowPlaying` (blank when no track; dark gray `#3A3A3C` square when
-  no artwork).
+  no artwork). `EmulatedCarData` drives `DemoData` engine readings and listens for the
+  `tools/hu` simulator broadcasts (speed, G force, launch, weather, odometer, track,
+  CarPlay connected) plus `EmulatedCarPlay` state for the clock/switch.
 - **CarPlay runtime**: `CarPlayStatus` (connection detection), `CarPlaySwitch`
   (spam-safe off/on/reset, disables packages/BT/AP when off),
   `CarPlayDiagnostics`/`CarPlayDiagRoot` (status line + root probes), `CarPlayRoot`

@@ -16,6 +16,8 @@ final class CarPlayStatus {
 
     /** True only for an active session: conn=4 (session activated) and stat=1 (started). */
     static synchronized boolean isConnected(Context context) {
+        if (CarEnvironment.isEmulator())
+            return EmulatedCarPlay.isConnected();
         try {
             if (manager == null) {
                 manager = context.getApplicationContext().getSystemService("dipo");

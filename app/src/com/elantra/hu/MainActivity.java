@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
                     line = "CarPlay \u00b7 resetting\u2026";
                 else if (CarPlaySwitch.isOff())
                     line = "CarPlay OFF";
+                else if (CarEnvironment.isEmulator())
+                    line = "CarPlay not connected";
                 else {
                     CarPlayDiagnostics.refreshBluetooth(MainActivity.this);
                     CarPlayDiagnostics.tick(MainActivity.this);

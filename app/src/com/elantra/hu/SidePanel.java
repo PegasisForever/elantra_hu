@@ -1,6 +1,7 @@
 package com.elantra.hu;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -8,7 +9,7 @@ import android.widget.LinearLayout;
 /**
  * Left column: speed bar, swipeable app pages (Track, Rack, Timer, Maintenance, Misc), now playing.
  */
-class SidePanel extends LinearLayout {
+class SidePanel extends LinearLayout implements CarData.Listener {
     private final SpeedBar speed;
     final TrackApp track;
     final TimerApp timer;
@@ -16,11 +17,7 @@ class SidePanel extends LinearLayout {
     final MaintenanceApp maintenance;
     final MiscApp misc;
     final NowPlaying music;
-    private final CarSpeedFeed speedFeed;
-    private final CarNModeFeed nModeFeed;
-    private final CarWeatherFeed weatherFeed;
-    private final CarOdometerFeed odometerFeed;
-    private final CarNowPlaying nowPlaying;
+    private final CarData carData;
 
     SidePanel(Context context) {
         super(context);
@@ -48,38 +45,63 @@ class SidePanel extends LinearLayout {
         music = new NowPlaying(context);
         music.clear();
         addRow(music, NowPlaying.HEIGHT);
-        speedFeed = new CarSpeedFeed(context);
-        nModeFeed = new CarNModeFeed(context);
-        weatherFeed = new CarWeatherFeed(context);
-        odometerFeed = new CarOdometerFeed(context);
-        launch.setController(activate -> nModeFeed.requestLaunchControl(activate));
-        nowPlaying = new CarNowPlaying(context, (title, art) -> music.setTrack(title, art));
+        carData = CarEnvironment.isEmulator() ? new EmulatedCarData(context) : new FactoryCarData(context);
+        launch.setController(activate -> carData.requestLaunchControl(activate));
     }
 
     void start() {
-        speedFeed.start(kmh -> {
-            speed.setValue(kmh);
-            rack.setSpeed(kmh);
-            timer.addSpeed(SystemClock.uptimeMillis(), kmh);
-        }, () -> track.startDemo());
-        nModeFeed.start(track);
-        weatherFeed.start(weather -> rack.setWeather(weather));
-        odometerFeed.start(km -> maintenance.setOdometer(km));
-        nowPlaying.start();
+        carData.start(this);
     }
 
     void stop() {
-        speedFeed.stop();
-        nModeFeed.stop();
-        weatherFeed.stop();
-        odometerFeed.stop();
-        nowPlaying.stop();
+        carData.stop();
     }
 
-    void setSpeed(float kmh) {
-        speed.animateTo(kmh);
+    @Override
+    public void onSpeed(float kmh) {
+        speed.setValue(kmh);
         rack.setSpeed(kmh);
         timer.addSpeed(SystemClock.uptimeMillis(), kmh);
+    }
+
+    @Override
+    public void onOil(float celsius) {
+        track.onOil(celsius);
+    }
+
+    @Override
+    public void onCoolant(float celsius) {
+        track.onCoolant(celsius);
+    }
+
+    @Override
+    public void onBoost(float psi) {
+        track.onBoost(psi);
+    }
+
+    @Override
+    public void onGForce(float lateral, float longitudinal) {
+        track.onGForce(lateral, longitudinal);
+    }
+
+    @Override
+    public void onLaunchControl(boolean active, int rpmRaw) {
+        track.onLaunchControl(active, rpmRaw);
+    }
+
+    @Override
+    public void onWeather(Weather weather) {
+        rack.setWeather(weather);
+    }
+
+    @Override
+    public void onOdometer(int km) {
+        maintenance.setOdometer(km);
+    }
+
+    @Override
+    public void onTrack(String title, Bitmap art) {
+        music.setTrack(title, art);
     }
 
     private void addRow(View view, int height) {

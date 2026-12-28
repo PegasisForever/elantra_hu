@@ -49,6 +49,18 @@ final class CarPlaySwitch {
         if (changeOff)
             off = nowOff;
         final Context app = context.getApplicationContext();
+        if (CarEnvironment.isEmulator()) {
+            EmulatedCarPlay.setConnected(!"off".equals(action));
+            Log.i(TAG, "CarPlay " + action + " finished");
+            main.post(() -> {
+                busy = false;
+                if ("off".equals(action))
+                    bringHome(app);
+                if (callback != null)
+                    callback.onDone(true);
+            });
+            return true;
+        }
         new Thread(() -> {
             Root.Result r = Root.root("sh " + SCRIPT + " " + action, 20000);
             final boolean ok = r.code == 0;
@@ -72,6 +84,12 @@ final class CarPlaySwitch {
             });
         }, "ElantraCarPlay").start();
         return true;
+    }
+
+    /** Simulator broadcast updates both the emulated connection and the off state. */
+    static synchronized void emulatedConnected(boolean connected) {
+        off = !connected;
+        EmulatedCarPlay.setConnected(connected);
     }
 
     private static void bringHome(Context context) {

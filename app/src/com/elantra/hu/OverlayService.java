@@ -2,11 +2,8 @@ package com.elantra.hu;
 
 import android.app.ActivityManager;
 import android.app.Service;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
@@ -29,9 +26,6 @@ public class OverlayService extends Service {
     private static final String TAG = "ElantraHU";
     private static final int PANEL_WIDTH = 640, PANEL_HEIGHT = 720;
     private static final String HOME_PKG = "com.elantra.hu", CARPLAY_PKG = "com.daudio.app.dipo";
-    private static final String ACTION_SPEED = "com.elantra.hu.SPEED";
-    private static final String ACTION_TRACK = "com.elantra.hu.TRACK";
-    private static final String ACTION_GFORCE = "com.elantra.hu.GFORCE";
 
     private WindowManager wm;
     private FrameLayout box;
@@ -41,19 +35,6 @@ public class OverlayService extends Service {
     private long lastDipoLaunch, carPlayLostAt, lastHomeLaunch;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private final BroadcastReceiver simulator = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (side == null)
-                return;
-            if (ACTION_SPEED.equals(intent.getAction()))
-                side.setSpeed(intent.getIntExtra("kmh", 0));
-            else if (ACTION_GFORCE.equals(intent.getAction()))
-                side.track.holdForce(intent.getFloatExtra("lat", 0), intent.getFloatExtra("lon", 0));
-            else if (ACTION_TRACK.equals(intent.getAction()))
-                side.music.setTrack(intent.getStringExtra("title"), (Bitmap) null);
-        }
-    };
     private final Runnable poll = () -> {
         String top = topPackage();
         updateVisibility(top);
@@ -90,10 +71,6 @@ public class OverlayService extends Service {
             Log.w(TAG, "overlay panel add failed", t);
             box = null;
         }
-        IntentFilter f = new IntentFilter(ACTION_SPEED);
-        f.addAction(ACTION_GFORCE);
-        f.addAction(ACTION_TRACK);
-        registerReceiver(simulator, f);
         side.start();
         handler.post(poll);
     }
@@ -106,10 +83,6 @@ public class OverlayService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(poll);
-        try {
-            unregisterReceiver(simulator);
-        } catch (Throwable ignored) {
-        }
         if (side != null)
             side.stop();
         if (box != null)
@@ -137,6 +110,8 @@ public class OverlayService extends Service {
             carPlayConnected = connected;
             Log.i(TAG, "CarPlay " + (connected ? "connected" : "disconnected"));
         }
+        if (CarEnvironment.isEmulator())
+            return;
         long now = SystemClock.uptimeMillis();
         if (connected) {
             carPlayLostAt = 0;

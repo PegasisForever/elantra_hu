@@ -166,6 +166,10 @@ class MiscApp extends LinearLayout {
     }
 
     private void reboot() {
+        if (CarEnvironment.isEmulator()) {
+            Toast.makeText(context, "Reboot is not available in the emulator", Toast.LENGTH_SHORT).show();
+            return;
+        }
         Toast.makeText(context, "Rebooting\u2026", Toast.LENGTH_SHORT).show();
         Log.i(TAG, "misc: reboot requested");
         new Thread(() -> {
