@@ -5763,13 +5763,13 @@
 
     const/16 v25, 0x0
 
-    sget-object v26, Lcom/daudio/app/dipo/telechips/CarPlayPlaybackConfig;->PlayPause:Lcom/daudio/app/dipo/telechips/CarPlayPlaybackConfig;
+    sget-object v26, Lcom/daudio/app/dipo/telechips/CarPlayPlaybackConfig;->PlayOrPause:Lcom/daudio/app/dipo/telechips/CarPlayPlaybackConfig;
 
     const/16 v27, 0x1
 
-    const/16 v28, 0x0
+    const/16 v28, 0x1
 
-    const/16 v29, 0x0
+    const/16 v29, 0x1
 
     const/16 v30, 0x0
 

@@ -3,13 +3,13 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.50
+package-version=3.51
 short-desc="Elantra N home UI with wireless CarPlay side by side."
-detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Includes projection patches, SystemUI banner suppression, hidden user-select auto-login (Pega), OTA blocking, N button reset fix, cold-start seat/wheel heat, and services."
-changelog="Disable turn-by-turn cluster navigation projection"
+detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Projection patches, banner suppression, hidden user-select auto-login, OTA blocking, N button reset fix, cold-start seat/wheel heat, and hardcoded button remaps."
+changelog="Add hardcoded steering wheel and console button remaps"
 os=any
 models=any
-depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort
+depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort,!deflight.buttonmapper
 preinstall=scripts/pre.sh
 postinstall=scripts/post.sh
 preuninstall=scripts/preun.sh
@@ -218,5 +218,13 @@ type=hidden
 name=comfort
 kind=sh
 path=svc/comfort.sh
+uid=root
+mode=restart
+
+; Hardcoded button remaps: MUTE->Play/Pause; MAP/NAV/RADIO/MEDIA/SEEK->CarPlay apps
+[service.5]
+name=remap
+kind=sh
+path=svc/remap.sh
 uid=root
 mode=restart
