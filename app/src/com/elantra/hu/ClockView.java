@@ -21,6 +21,7 @@ class ClockView extends View {
     private final Paint date = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint status = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean carPlayConnected = false;
+    private String carPlayStatus = "CarPlay not connected";
 
     private final BroadcastReceiver timeChanged = new BroadcastReceiver() {
         @Override
@@ -46,8 +47,14 @@ class ClockView extends View {
     }
 
     void setCarPlayConnected(boolean connected) {
-        if (carPlayConnected == connected) return;
+        setCarPlayStatus(connected, connected ? null : "CarPlay not connected");
+    }
+
+    void setCarPlayStatus(boolean connected, String detail) {
+        String text = detail == null || detail.length() == 0 ? "CarPlay not connected" : detail;
+        if (carPlayConnected == connected && carPlayStatus.equals(text)) return;
         carPlayConnected = connected;
+        carPlayStatus = text;
         invalidate();
     }
 
@@ -74,7 +81,15 @@ class ClockView extends View {
         canvas.drawText(DateFormat.format(hhmm, now).toString(), cx, TIME_BASELINE, time);
         canvas.drawText(DateFormat.format("EEEE, MMMM d", now).toString(), cx, DATE_BASELINE, date);
         if (!carPlayConnected) {
-            canvas.drawText("CarPlay not connected", cx, STATUS_BASELINE, status);
+            float baseSize = 30f;
+            float maxWidth = Math.max(200f, getWidth() - 96f);
+            status.setTextSize(baseSize);
+            float width = status.measureText(carPlayStatus);
+            if (width > maxWidth) {
+                float size = Math.max(15f, baseSize * maxWidth / width);
+                status.setTextSize(size);
+            }
+            canvas.drawText(carPlayStatus, cx, STATUS_BASELINE, status);
         }
     }
 }

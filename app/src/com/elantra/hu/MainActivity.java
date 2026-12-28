@@ -20,7 +20,24 @@ public class MainActivity extends Activity {
     private final Handler statusHandler = new Handler(Looper.getMainLooper());
     private final Runnable statusPoll = new Runnable() {
         @Override public void run() {
-            if (clock != null) clock.setCarPlayConnected(CarPlayStatus.isConnected(MainActivity.this));
+            if (clock != null) {
+                boolean connected = CarPlayStatus.isConnected(MainActivity.this);
+                if (connected) {
+                    CarPlayDiagnostics.reset();
+                    clock.setCarPlayStatus(true, null);
+                } else {
+                    String line;
+                    if (CarPlaySwitch.isBusy()) {
+                        line = "CarPlay \u00b7 resetting\u2026";
+                    } else if (CarPlaySwitch.isOff()) {
+                        line = "CarPlay OFF \u00b7 hotspot off \u00b7 services frozen";
+                    } else {
+                        CarPlayDiagnostics.tick(MainActivity.this);
+                        line = CarPlayDiagnostics.currentLine();
+                    }
+                    clock.setCarPlayStatus(false, line);
+                }
+            }
             statusHandler.postDelayed(this, 500);
         }
     };

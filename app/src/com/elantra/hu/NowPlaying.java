@@ -33,7 +33,7 @@ class NowPlaying extends LinearLayout {
     }
 
     void clear() {
-        title.setText("No music");
+        title.setText("");
         thumbnail.setVisibility(GONE);
         thumbnail.setImageDrawable(null);
     }
