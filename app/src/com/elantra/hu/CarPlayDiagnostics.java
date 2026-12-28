@@ -16,7 +16,7 @@ import java.util.Map;
 final class CarPlayDiagnostics {
     private static final String SCRIPT = "/data/nemesis/apps/elantra.hu/svc/carplay_diag.sh";
     private static final long INTERVAL_MS = 1500;
-    private static final long TIMEOUT_MS = 4000;
+    private static final long TIMEOUT_MS = 5000;
     private static final long RECENT_MS = 120000;
 
     private static volatile boolean inFlight;
@@ -153,7 +153,7 @@ final class CarPlayDiagnostics {
             step = "starting hotspot";
         } else if (!client) {
             step = "waiting phone Wi-Fi";
-        } else if (!btConnected && dConn < 2) {
+        } else if (!btConnected && (dConn <= 0 || dConn == 5)) {
             step = "waiting Bluetooth";
         } else if (dConn == 1 || (iap2Recent && !ppConnected && dConn < 2)) {
             step = "waiting PhoneProjection";

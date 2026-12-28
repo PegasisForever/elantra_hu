@@ -35,11 +35,12 @@ public final class CarPlayDiagRoot {
         try {
             String ap = ipv4("wlan0");
             kv(out, "ap", ap == null ? "-" : ap);
-            kv(out, "hostapd", anyProc("hostapd") ? "1" : "0");
-            kv(out, "dnsmasq", anyProc("dnsmasq") ? "1" : "0");
-            kv(out, "proc.dipo", procState("com.daudio.app.dipo"));
-            kv(out, "proc.pp", procState("com.daudio.app.phoneprojection"));
-            kv(out, "proc.iap2", procState("com.tcc.iap2server"));
+            ProcInfo procs = scanProcs();
+            kv(out, "hostapd", procs.hostapd ? "1" : "0");
+            kv(out, "dnsmasq", procs.dnsmasq ? "1" : "0");
+            kv(out, "proc.dipo", procs.dipo);
+            kv(out, "proc.pp", procs.pp);
+            kv(out, "proc.iap2", procs.iap2);
 
             String[] client = arpClient();
             kv(out, "client.ip", client[0]);
@@ -77,44 +78,52 @@ public final class CarPlayDiagRoot {
         return null;
     }
 
-    /** Process state char (S, R, T, Z...) for a package, or "-" when not running. */
-    private static String procState(String pkg) {
-        List<String> states = procStates(pkg, false);
-        if (states.isEmpty()) return "-";
-        // Prefer a live/stopped state over a zombie if there are several.
-        for (String s : states) if (!"Z".equals(s)) return s;
-        return states.get(0);
+    private static final class ProcInfo {
+        boolean hostapd, dnsmasq;
+        String dipo = "-", pp = "-", iap2 = "-";
     }
 
-    private static boolean anyProc(String needle) {
-        return !procStates(needle, true).isEmpty();
-    }
-
-    private static List<String> procStates(String needle, boolean contains) {
-        List<String> out = new ArrayList<String>();
-        File proc = new File("/proc");
-        File[] entries = proc.listFiles();
-        if (entries == null) return out;
+    /** Single /proc scan; opening /proc/<pid>/cmdline five separate times is very slow on this unit. */
+    private static ProcInfo scanProcs() {
+        ProcInfo info = new ProcInfo();
+        File[] entries = new File("/proc").listFiles();
+        if (entries == null) return info;
         for (File e : entries) {
             String name = e.getName();
             if (name.length() == 0 || name.charAt(0) < '0' || name.charAt(0) > '9') continue;
             BufferedReader r = null;
+            String cmd = null;
             try {
                 r = new BufferedReader(new InputStreamReader(new FileInputStream(e + "/cmdline"), "UTF-8"));
                 String line = r.readLine();
                 if (line == null) continue;
                 int z = line.indexOf('\0');
                 if (z >= 0) line = line.substring(0, z);
-                line = line.trim();
-                boolean match = contains ? line.contains(needle) : needle.equals(line);
-                if (!match) continue;
-                out.add(readProcState(e.getPath() + "/stat"));
+                cmd = line.trim();
             } catch (Throwable ignored) {
             } finally {
                 if (r != null) try { r.close(); } catch (Throwable ignored) { }
             }
+            if (cmd == null || cmd.length() == 0) continue;
+            if ("com.daudio.app.dipo".equals(cmd)) {
+                info.dipo = preferLive(info.dipo, readProcState(e.getPath() + "/stat"));
+            } else if ("com.daudio.app.phoneprojection".equals(cmd)) {
+                info.pp = preferLive(info.pp, readProcState(e.getPath() + "/stat"));
+            } else if ("com.tcc.iap2server".equals(cmd)) {
+                info.iap2 = preferLive(info.iap2, readProcState(e.getPath() + "/stat"));
+            } else if (cmd.endsWith("/hostapd") || "hostapd".equals(cmd)) {
+                info.hostapd = true;
+            } else if (cmd.endsWith("/dnsmasq") || "dnsmasq".equals(cmd)) {
+                info.dnsmasq = true;
+            }
         }
-        return out;
+        return info;
+    }
+
+    private static String preferLive(String current, String candidate) {
+        if ("-".equals(current)) return candidate;
+        if (!"Z".equals(current)) return current;
+        return "Z".equals(candidate) ? current : candidate;
     }
 
     private static String readProcState(String path) {
@@ -264,8 +273,8 @@ public final class CarPlayDiagRoot {
         long btActAge = -1;
         long now = System.currentTimeMillis();
         try {
-            p = new ProcessBuilder("/system/bin/logcat", "-d", "-v", "time", "-s",
-                    "PhoneProjection:V", "Iap2Service:V", "hostapd:I", "dnsmasq:I", "BTCMService:I")
+            p = new ProcessBuilder("/system/bin/logcat", "-b", "main", "-d", "-v", "time", "-s",
+                    "PhoneProjection:V", "Iap2Service:V")
                     .redirectErrorStream(true).start();
             r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
             String line;
