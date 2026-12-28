@@ -1,0 +1,54 @@
+# `elantra_hu` feature feasibility check
+
+Legend: **Yes** = already proven by an existing NEMESIS package (code/API can be reused);
+**Partial** = some pieces proven, but needs new glue/root/prototyping or has caveats;
+**No / Unproven** = no cloned package demonstrates it.
+
+See `NEMESIS_ECOSYSTEM.md` for repo/package relationships and file references.
+
+| # | `elantra_hu` feature | Feasible? | Proven by (existing package / code) | Notes / caveats |
+|---|---|---|---|---|
+| 1 | Register as Android HOME app | **Yes** | `ccnc-gen5w/ccnc-home/src/main/AndroidManifest.xml` (`MAIN` + `HOME` + `DEFAULT`, `singleTask`, `stateNotNeeded`, `clearTaskOnLaunch`, `excludeFromRecents`); `elantra_hu` manifest already has HOME + LAUNCHER | Copy the remaining launcher flags/`configChanges` from ccNC Home. |
+| 2 | Boot directly into new UI by default | **Partial** | ccNC Home shows persistent Android default home; `ccnc-common/.../HomeChoice.java` clears/reads preferred HOME via root `IPackageManager`; `hmg_nemesis/.../AutoLaunch.java` can auto-start apps at boot/screen-on | Android requires one-time Home → "Always" (ccNC INSTALL.md step). Existing packages only *clear* wrong default, none *sets* a default automatically. Zero-touch default needs a new root preferred-activity call; AutoLaunch is a proven fallback. |
+| 3 | Fixed 1920×720 fullscreen layout, hidden system bars, back disabled | **Yes** | Mock already implements; ccNC Home and NDash use fullscreen/immersive views on API 19 | Local UI only; 8-inch/other resolutions would need scaling. |
+| 4 | Left side panel + horizontally swipeable app pages | **Yes** | Mock `AppPager`; ccNC `Pager.java`; NDash `DashboardSwipe.java` | Pure UI; already working in mock. |
+| 5 | Live vehicle speed in speed bar (and derived pace) | **Yes** | `NDash/.../FactoryTelemetryFeed.java` (`com.hkmc.ext.hcan` `tm_hscan_service` / `ITM_HSCANService`) + `PerformanceTelemetry.java`; tested on 2025 Elantra N | Pace (s/km) is local math. Use NDash's `LivePollPace` for adaptive polling. |
+| 6 | Speed limit marker on speed bar (rack-mode top speed) | **Yes** | Mock `SpeedBar`/`RackApp` + `RackPhysics` local logic | No external speed-limit API needed; this is the rack mode limit, not posted road limit. |
+| 7 | G-force meter (lateral/longitudinal) + tap reset | **Yes** (N cars) | `NDash/.../GForceSignal.java` + `FactoryNModeFeed.java` (N Mode G-force callback, 8-byte packet); dashboard G-force plots proven | Layout observed on Veloster N N Mode callback; tested Elantra N support via NDash generally. No proven non-N fallback (would need accelerometer/new CAN signal). |
+| 8 | Oil / coolant / boost live readouts + 5-min history graphs | **Yes** (N cars) | `NDash/.../PerformanceTelemetry.java` (`OIL_TEMP`, `COOLANT_TEMP`, `BOOST`), `FactoryNModeFeed.java`; README tested on 2025 Elantra N | Boost scale is estimated/uncalibrated; NDash says N-Line boost unconfirmed. Show `—` when feed missing. |
+| 9 | Launch Control toggle (armed LED, shared state) | **Yes** (UI only) | Mock `LaunchControl.java`; local state | UI/arming state is trivial; actual car actuation is row 10. |
+| 10 | Launch Control actually armed on the car | **No / Unproven** | None. NDash README explicitly: "does not tune the car, operate Launch Control"; Button Mapper README says N1/N2 and N Grin Shift don't reach head unit; `n-button-reset-fix` only sets N-button modes via `IEngineeringMode.setNBtn1/2` | No cloned package demonstrates controlling factory launch control. Needs new reverse engineering of N Mode/vehicle service; treat as UI-only until proven. |
+| 11 | N Settings page/button | **Partial** | ccNC `Curated.java` / `AppRepo.java` lists and launches stock N Mode app `com.hkmc.app.nmode.ui/.NMode_MainActivity` | Launching the stock N app is proven; a custom in-app N settings screen is not in any package. |
+| 12 | Rack Mode on/off + wanted safety factor persisted | **Yes** | Mock `RackApp`/`SafetyBar` + `SharedPreferences` | Pure local state/UI; already implemented. |
+| 13 | Rack physics: safety factor vs speed/weather, safe top speed | **Yes** | Mock `RackPhysics.java`; local math | Computation is local; real inputs depend on weather rows 14–16. Unknown wind angle already uses worst-case in mock. |
+| 14 | Weather: outside air temperature | **Yes** | `ccnc-common/.../CarTemp.java` (climate DATC listener), `WeatherFeed.java`, `ccnc-home/.../WeatherClient.java` (telematics weather broadcast) | Car sensor works without data connection; ccNC falls back to telematics report. |
+| 15 | Weather: wind gust / wind direction relative to car | **Partial / Unproven** | `ccnc-common/.../WeatherFeed.java` exposes scalar `windSpeed` (`getWindspeed`); `ccnc-weather/.../Feed.java` logs all parcel getters in debug | No package reads gust or direction. Existing weather feed gives speed only. Fall back to worst-case angle (mock supports null) or probe the weather parcel for new getters. |
+| 16 | Weather: atmospheric pressure (hPa) | **No / Unproven** | Not exposed by ccNC weather code; NDash `DeepInventory.java` can only scan HSCAN for baro-like getter names (diagnostic, no live gauge) | Use fixed 1013 hPa fallback or add a new probe/API; not proven as live signal. |
+| 17 | Timer: 0–100 km/h and 1/4 mile from speed samples | **Yes** | `NDash/.../AccelerationTimer.java` (standing/rolling targets, interpolation, splits, faults); `RunHistory.java` stores runs | NDash requires explicit arm; mock auto-detects standing start/lift. Algorithm is proven; choose safety policy. |
+| 18 | Timer: 100–200 km/h | **Yes** (small extension) | Same `AccelerationTimer` speed-sample pipeline; NDash has rolling 60–130 mph target | 100–200 km/h is not a predefined NDash target but is the same calculation; easy extension. |
+| 19 | Last/best acceleration times persisted | **Yes** | Mock `SharedPreferences`; NDash `RunHistory` | Pure local persistence. |
+| 20 | Maintenance: read odometer | **Partial** | `ccnc-home/.../HomeActivity.java` (`evTick`), `Week.java`, `ccnc-ev/.../EvData.java`: `com.hkmc.hev.HEVManager.getHEVStatus(0x1f)` in tenths | Proven API but car-dependent; ccNC treats `0`/`0xffffff` as unavailable. Needs verification on Elantra N firmware. |
+| 21 | Maintenance: distance/time countdown + double-tap reset | **Yes** | Mock `MaintenanceApp`/`ServiceInterval`; local SharedPreferences | Pure local; only odometer input is row 20. |
+| 22 | Now Playing strip: title/artist/artwork/playback position | **Yes** | `ccnc-home/.../NowPlaying.java`, `Iap2NowPlaying.java`, `ccnc-common/.../CarMedia.java`, `NowPlayingArt.java` | Listens to `com.hkmc.*.widgetupdate` for CarPlay/AA/BT/radio/USB/streaming; `Iap2NowPlaying` fixes wireless CarPlay feed. Proven in ccNC. |
+| 23 | Clock/date display | **Yes** | Mock `ClockView`; Android time intents; ccNC `ClockText`/`ChromeViews.TopBar` | Trivial local UI. |
+| 24 | CarPlay connected/disconnected detection + fade | **Yes** | `ccnc-home/.../Projection.java` (`ModeManager.getAvailableMediaModes`, DIPO `0x73`, GPM `0x74`, broadcasts) | Proven; mock fade is local UI. |
+| 25 | CarPlay live video in right 1440×720 pane, side-by-side with custom UI | **No / Unproven** | Proven pieces only: launch stock CarPlay `com.daudio.app.dipo/.ui.DipoActivity` (ccNC Home card); system overlays above CarPlay (`ccnc-climate/.../SeatOverlay.java`, `ccnc-home/.../VolumeOsdService.java`, `QuickControl.java`, `LowBatteryPopup.java`); stock split-screen CarPlay 1280 wide (`projection.carplay-aa` README/NEMESIS.data, 0.67 width patch); scaling changes reported physical size only | No package embeds DiPO video in an app view or resizes/moves it to an arbitrary rect. Android 4.4 has no multi-window/PiP. Closest proven options: (a) fullscreen CarPlay + 480 px system-alert side panel (left of CarPlay gets covered, not resized); (b) stock split-screen CarPlay 1280 left + 640 right overlay panel (mirror of mock). Exact 480/1440 needs new DiPO/split-screen work. |
+| 26 | Misc "CarPlay" button (toggle/open) | **Partial** | Launching CarPlay proven via ccNC Home (`DipoActivity`); Button Mapper can request CarPlay screens; LED toggle is local | Programmatic connect/disconnect isn't exposed by a package; local panel visibility toggle is easy, opening DiPO is proven. |
+| 27 | Misc "Old Home Page" button | **Yes** | ccNC `DevMenu.java`/`ThemeSection.java`/`Ui.java` launch HOME intent with package `com.android.launcher3` | Opens stock launcher; proven in ccNC. |
+| 28 | Misc "Old Settings" button | **Yes** | ccNC `HardKeyReceiver.java` opens `com.android.settings/.Settings`; `HomeActivity` uses `Settings.ACTION_SETTINGS` | Proven. |
+| 29 | Misc "Reboot" button | **Partial / Yes with root** | ccNC `DevMenu.java`/`SystemChanges.java`/`Intro.java` use `setprop sys.powerctl reboot` through NEMESIS root or `nemesis reboot`; Manager reboot also proven | Needs `elantra_hu` to ship a NEMESIS package/service (or run as root). Plain APK alone cannot call reboot. |
+| 30 | Prototype simulator hooks (`am broadcast com.elantra.hu.*`) | **Yes** | Mock `MainActivity` receiver; `tools/hu` | Keep for emulator development; not needed on car. |
+| 31 | Merge all desired app functionality into one `elantra_hu` app | **Yes** (app layer) / **Partial** (overall) | NDash and ccNC show a single plain-Java APK can read HSCAN/N Mode/ModeManager/HEV/weather/iAP2 via optional libs/reflection. ccNC `mkgen5w.sh` shows bundling multiple apps + LivePatch steps + services in one NEMESIS package | LivePatch patches on vendor apps and root services must remain package steps (cannot be compiled into the APK); CarPlay engine stays stock DiPO. Audit patch conflicts (`automotive-service.odex`, DiPO/GPM) and AGPL/GPL/MIT license mix. |
+| 32 | Wireless CarPlay / Android Auto stack (needed by "includes CarPlay") | **Yes** | `wireless.projection` + `projection.carplay-aa` (+ `projection.wifi-recovery`, `projection.turn-by-turn`, `enhanced.projection`) fully proven package stack | These are NEMESIS LivePatch/root packages on stock apps, not APK code; include their steps/services in the merged package if desired. |
+
+## Bottom line
+
+- **Ready to implement directly from existing code:** HOME registration, UI/pager, live speed,
+  G-force, oil/coolant/boost (on N cars), timers, rack mode math, outside temperature,
+  now-playing, clock, CarPlay connection state, stock home/settings/N-app launching,
+  LivePatch-based wireless CarPlay/Auto support (as package components).
+- **Needs root/NEMESIS packaging or has car-dependent caveats:** true zero-touch default
+  home, reboot, odometer availability, actual launch control.
+- **Not proven / needs new work:** exact CarPlay 1440-right + custom 480-left side-by-side
+  embedding, real gust/wind-angle/pressure weather inputs, any vehicle actuation for
+  Launch Control, custom N-settings UI.
