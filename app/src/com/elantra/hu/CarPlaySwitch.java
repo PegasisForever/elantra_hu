@@ -58,6 +58,28 @@ final class CarPlaySwitch {
         return true;
     }
 
+    /** Full off -> on cycle while CarPlay is enabled. */
+    static synchronized boolean restart(final Context context, final Callback callback) {
+        if (busy) return false;
+        busy = true;
+        final boolean previous = off;
+        final Context app = context.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                boolean ok = runRoot("reset");
+                if (!ok) off = previous;
+                final boolean result = ok;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        busy = false;
+                        if (callback != null) callback.onDone(result);
+                    }
+                });
+            }
+        }, "ElantraCarPlay").start();
+        return true;
+    }
+
     private static boolean runRoot(String action) {
         Process p = null;
         try {

@@ -33,9 +33,10 @@ public final class CarPlayRoot {
         try {
             if ("off".equals(cmd)) off();
             else if ("on".equals(cmd)) on();
+            else if ("reset".equals(cmd)) reset();
             else if ("boot".equals(cmd)) boot();
             else {
-                System.err.println("usage: CarPlayRoot off|on|boot");
+                System.err.println("usage: CarPlayRoot off|on|reset|boot");
                 System.exit(2);
             }
         } catch (Throwable t) {
@@ -80,6 +81,17 @@ public final class CarPlayRoot {
         dipoReset();
         startAll();
         Log.i(TAG, "carplay on: done");
+    }
+
+    private static void reset() throws Exception {
+        // A reset is a full off -> on cycle: stop/disable, then enable/start fresh.
+        try {
+            off();
+        } catch (Throwable t) {
+            Log.w(TAG, "carplay reset: off step failed", t);
+        }
+        on();
+        Log.i(TAG, "carplay reset: off/on cycle done");
     }
 
     private static void boot() throws Exception {

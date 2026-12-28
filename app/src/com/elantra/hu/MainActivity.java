@@ -73,16 +73,19 @@ public class MainActivity extends Activity {
 
     private void toggleCarPlayFromClock() {
         if (carPlayToggleLocked || CarPlaySwitch.isBusy()) return;
-        final boolean wantOn = CarPlaySwitch.isOff();
+        final boolean wasOff = CarPlaySwitch.isOff();
         carPlayToggleLocked = true;
         if (clock != null) clock.setCarPlayToggleBusy(true);
-        boolean started = CarPlaySwitch.setEnabled(this, wantOn, new CarPlaySwitch.Callback() {
+        CarPlaySwitch.Callback callback = new CarPlaySwitch.Callback() {
             @Override public void onDone(boolean ok) {
                 if (!ok) Toast.makeText(MainActivity.this, "CarPlay reset failed", Toast.LENGTH_SHORT).show();
                 statusHandler.removeCallbacks(releaseCarPlayToggle);
                 statusHandler.postDelayed(releaseCarPlayToggle, ok ? 1000 : 300);
             }
-        });
+        };
+        boolean started = wasOff
+                ? CarPlaySwitch.setEnabled(this, true, callback)
+                : CarPlaySwitch.restart(this, callback);
         if (!started) {
             carPlayToggleLocked = false;
             if (clock != null) clock.setCarPlayToggleBusy(false);
