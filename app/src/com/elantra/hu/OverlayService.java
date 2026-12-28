@@ -95,6 +95,7 @@ public class OverlayService extends Service {
         f.addAction(ACTION_TRACK);
         registerReceiver(simulator, f);
         side.start();
+        SplitScreenHider.apply(this);
         handler.post(poll);
     }
 

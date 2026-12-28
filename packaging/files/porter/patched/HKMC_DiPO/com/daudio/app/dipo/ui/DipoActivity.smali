@@ -3593,7 +3593,7 @@
 
     move-result-object v2
 
-    invoke-virtual {v0, v2}, Lcom/hkmc/split/manager/SplitScreenManager;->removeBtnOffScreen(Ljava/lang/String;)Z
+    invoke-virtual {v0, v2}, Lcom/hkmc/split/manager/SplitScreenManager;->addBtnOffScreen(Ljava/lang/String;)Z
 
     invoke-static {}, Lcom/daudio/app/dipo/i/e;->isME()Z
 
