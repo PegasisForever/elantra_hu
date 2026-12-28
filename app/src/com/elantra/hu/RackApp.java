@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -17,6 +18,9 @@ import android.widget.LinearLayout;
  */
 class RackApp extends FrameLayout {
     private static final int SPEED_ROW = 246, WEATHER_ROW = 116, BUTTON_ROW = 84; // + strip + 3 lines = 556
+    /** Time constant of the first-order low-pass on the calculated max speed. */
+    private static final double FILTER_TAU_MS = 5000.0;
+    private static final long FILTER_TICK_MS = 100;
 
     interface OnLimitListener {
         /** @param kmh top speed for the rack, or null while the mode is off */
@@ -35,6 +39,30 @@ class RackApp extends FrameLayout {
     private float speed;
     private boolean on;
     private int wanted; // tenths
+
+    private boolean targetValid, targetNotSafe, filterPosted;
+    private float targetLimit, filteredLimit;
+    private long lastFilterAt;
+
+    private final Runnable filterStep = new Runnable() {
+        @Override public void run() {
+            filterPosted = false;
+            if (!on || !targetValid) return;
+            long now = SystemClock.uptimeMillis();
+            long dt = now - lastFilterAt;
+            lastFilterAt = now;
+            if (dt > 0) {
+                double alpha = 1.0 - Math.exp(-dt / FILTER_TAU_MS);
+                filteredLimit += (targetLimit - filteredLimit) * alpha;
+            }
+            if (Math.abs(targetLimit - filteredLimit) < 0.05f) filteredLimit = targetLimit;
+            showLimit();
+            if (filteredLimit != targetLimit) {
+                filterPosted = true;
+                postDelayed(this, FILTER_TICK_MS);
+            }
+        }
+    };
 
     RackApp(Context context, OnLimitListener listener) {
         super(context);
@@ -107,16 +135,66 @@ class RackApp extends FrameLayout {
     private void refresh() {
         enable.setVisibility(on ? GONE : VISIBLE);
         content.setVisibility(on ? VISIBLE : GONE);
-        if (weather == null) {
-            topSpeed.showPending();
-            weatherRow.show(null);
+        weatherRow.show(weather);
+        if (!on) {
+            cancelFilter();
+            targetValid = false;
             listener.onLimit(null);
             return;
         }
-        int limit = RackPhysics.topSpeed(wanted / 10.0, weather);
-        topSpeed.show(limit);
-        weatherRow.show(weather);
-        listener.onLimit(on ? (Integer) Math.max(0, limit) : null); // no safe speed: 0
+        if (weather == null) {
+            cancelFilter();
+            targetValid = false;
+            topSpeed.showPending();
+            listener.onLimit(null);
+            return;
+        }
+        updateLimitTarget();
+    }
+
+    private void updateLimitTarget() {
+        int raw = RackPhysics.topSpeed(wanted / 10.0, weather);
+        boolean notSafe = raw == RackPhysics.NOT_SAFE;
+        float target = notSafe ? 0f : raw;
+        if (!targetValid) {
+            targetValid = true;
+            targetNotSafe = notSafe;
+            targetLimit = filteredLimit = target;
+            cancelFilter();
+            showLimit();
+            return;
+        }
+        boolean notSafeChanged = notSafe != targetNotSafe;
+        targetNotSafe = notSafe;
+        if (target != targetLimit) {
+            targetLimit = target;
+            if (!filterPosted) {
+                lastFilterAt = SystemClock.uptimeMillis();
+                filterPosted = true;
+                postDelayed(filterStep, FILTER_TICK_MS);
+            }
+        } else if (notSafeChanged) {
+            showLimit();
+        }
+    }
+
+    private void showLimit() {
+        int floored = (int) Math.floor(filteredLimit); // round down after the low-pass
+        if (floored < 0) floored = 0;
+        int shown = targetNotSafe && floored == 0 ? RackPhysics.NOT_SAFE : floored;
+        topSpeed.show(shown);
+        listener.onLimit(on ? (Integer) (shown == RackPhysics.NOT_SAFE ? 0 : shown) : null);
+    }
+
+    private void cancelFilter() {
+        removeCallbacks(filterStep);
+        filterPosted = false;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelFilter();
+        super.onDetachedFromWindow();
     }
 
     private static class TopSpeed extends View {
