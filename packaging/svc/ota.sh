@@ -32,6 +32,9 @@ package:$DM_PKG
 "*)
             if pm enable "$DM_PKG" >/dev/null 2>&1; then
                 say "re-enabled $DM_PKG for USB updates"
+                # Starting a component clears the force-stopped state so the next
+                # boot/USB event reaches its UAClientBroadcastReceiver again.
+                am startservice -n "$DM_PKG/.UAConnection" >/dev/null 2>&1
                 disabled=$(pm list packages -d 2>/dev/null)
             fi ;;
     esac
