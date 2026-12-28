@@ -31,7 +31,7 @@ class RackApp extends FrameLayout {
     private final TopSpeed topSpeed;
     private final WeatherRow weatherRow;
 
-    private Weather weather = Weather.MOCK;
+    private Weather weather;
     private float speed;
     private boolean on;
     private int wanted; // tenths
@@ -101,12 +101,18 @@ class RackApp extends FrameLayout {
     }
 
     private float currentFactor() {
-        return (float) RackPhysics.safetyFactor(speed, weather);
+        return weather == null ? 0 : (float) RackPhysics.safetyFactor(speed, weather);
     }
 
     private void refresh() {
         enable.setVisibility(on ? GONE : VISIBLE);
         content.setVisibility(on ? VISIBLE : GONE);
+        if (weather == null) {
+            topSpeed.showPending();
+            weatherRow.show(null);
+            listener.onLimit(null);
+            return;
+        }
         int limit = RackPhysics.topSpeed(wanted / 10.0, weather);
         topSpeed.show(limit);
         weatherRow.show(weather);
@@ -117,6 +123,7 @@ class RackApp extends FrameLayout {
         private final Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint large = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int speed;
+        private boolean available;
 
         TopSpeed(Context c) {
             super(c);
@@ -130,12 +137,26 @@ class RackApp extends FrameLayout {
         /** @param speed result of {@link RackPhysics#topSpeed} */
         void show(int speed) {
             this.speed = speed;
+            available = true;
+            invalidate();
+        }
+
+        void showPending() {
+            available = false;
             invalidate();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             Ui.drawFlush(canvas, "Max speed", 0, 46, small);
+            if (!available) {
+                large.setTextSize(72);
+                large.setColor(Palette.TEXT_DIM);
+                float end = Ui.drawFlush(canvas, "--", 0, 170, large);
+                canvas.drawText("km/h", end + 14, 170, small);
+                large.setColor(Palette.TEXT);
+                return;
+            }
             if (speed == RackPhysics.NOT_SAFE) {
                 large.setTextSize(72);
                 Ui.drawFlush(canvas, "No safe speed", 0, 160, large);
@@ -183,6 +204,14 @@ class RackApp extends FrameLayout {
             canvas.drawRect(cell - 1, 0, cell + 1, getHeight(), shape);
             canvas.drawRect(2 * cell - 1, 0, 2 * cell + 1, getHeight(), shape);
 
+            if (weather == null) {
+                large.setColor(Palette.TEXT_DIM);
+                draw(canvas, 0, "Gust", "--", "km/h");
+                draw(canvas, cell + INSET, "Air", "--", "°C");
+                draw(canvas, 2 * cell + INSET, "Pressure", "--", "hPa");
+                large.setColor(Palette.TEXT);
+                return;
+            }
             draw(canvas, 0, "Gust", "" + weather.gust, "km/h");
             draw(canvas, cell + INSET, "Air", ("" + weather.temp).replace('-', '−'), "°C");
             draw(canvas, 2 * cell + INSET, "Pressure", "" + weather.pressure, "hPa");

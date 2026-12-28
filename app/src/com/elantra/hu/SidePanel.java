@@ -5,14 +5,16 @@ import android.graphics.Bitmap;
 import android.view.View;
 import android.widget.LinearLayout;
 
-/** Left column: speed bar, first app page (Track), now playing. */
+/** Left column: speed bar, swipeable app pages (Track, Rack Mode), now playing. */
 class SidePanel extends LinearLayout {
     private final SpeedBar speed;
     final TrackApp track;
+    final RackApp rack;
     final NowPlaying music;
 
     private final CarSpeedFeed speedFeed;
     private final CarNModeFeed nModeFeed;
+    private final CarWeatherFeed weatherFeed;
     private final CarNowPlaying nowPlaying;
 
     SidePanel(Context context) {
@@ -27,8 +29,15 @@ class SidePanel extends LinearLayout {
 
         LaunchControl launch = new LaunchControl();
         track = new TrackApp(context, launch);
+        rack = new RackApp(context, new RackApp.OnLimitListener() {
+            @Override public void onLimit(Integer kmh) {
+                speed.setLimit(kmh);
+            }
+        });
+        rack.setSpeed(0);
         AppPager apps = new AppPager(context);
         apps.addApp(track);
+        apps.addApp(rack);
         addView(apps, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
 
         addRow(Ui.line(context), 2);
@@ -38,6 +47,7 @@ class SidePanel extends LinearLayout {
 
         speedFeed = new CarSpeedFeed(context);
         nModeFeed = new CarNModeFeed(context);
+        weatherFeed = new CarWeatherFeed(context);
         launch.setController(new LaunchControl.Controller() {
             @Override public boolean request(boolean activate) {
                 return nModeFeed.requestLaunchControl(activate);
@@ -54,6 +64,7 @@ class SidePanel extends LinearLayout {
         speedFeed.start(new CarSpeedFeed.Listener() {
             @Override public void onSpeed(float kmh) {
                 speed.setValue(kmh);
+                rack.setSpeed(kmh);
             }
         }, new Runnable() {
             @Override public void run() {
@@ -61,12 +72,18 @@ class SidePanel extends LinearLayout {
             }
         });
         nModeFeed.start(track);
+        weatherFeed.start(new CarWeatherFeed.Listener() {
+            @Override public void onWeather(Weather weather) {
+                rack.setWeather(weather);
+            }
+        });
         nowPlaying.start();
     }
 
     void stop() {
         speedFeed.stop();
         nModeFeed.stop();
+        weatherFeed.stop();
         nowPlaying.stop();
     }
 
