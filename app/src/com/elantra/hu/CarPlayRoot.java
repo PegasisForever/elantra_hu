@@ -41,18 +41,14 @@ public final class CarPlayRoot {
         wifiAp(false);
         for (String app : APPS)
             sh("pm disable " + app);
-        // PhoneProjection is not persistent; Dipo/iAP2 are persistent and Android restarts them
-        // even while disabled, so freeze their existing processes instead.
-        for (int pid : Root.pids("com.daudio.app.phoneprojection")) {
-            sh("kill -9 " + pid);
-            Log.i(TAG, "carplay off: stopped phoneprojection pid " + pid);
-        }
+        // Never SIGSTOP these processes: they hold IBluetoothStateChangeCallback binders, so
+        // BluetoothManagerService (system_server android.io thread) blocks forever on the next
+        // state change and Watchdog kills system_server. Force-stop instead.
         for (String app : APPS) {
-            if (app.equals("com.daudio.app.phoneprojection"))
-                continue;
+            sh("am force-stop " + app);
             for (int pid : Root.pids(app)) {
-                sh("kill -STOP " + pid);
-                Log.i(TAG, "carplay off: froze persistent " + app + " pid " + pid);
+                sh("kill -9 " + pid);
+                Log.i(TAG, "carplay off: stopped " + app + " pid " + pid);
             }
         }
         bluetooth(false);
@@ -63,6 +59,7 @@ public final class CarPlayRoot {
     private static void on() throws Exception {
         enablePackages();
         for (String app : APPS) {
+            sh("am force-stop " + app);
             for (int pid : Root.pids(app)) {
                 sh("kill -9 " + pid);
                 Log.i(TAG, "carplay on: killed " + app + " pid " + pid);
