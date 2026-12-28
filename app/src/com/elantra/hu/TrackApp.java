@@ -22,6 +22,18 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
     private boolean forceHeld;
     private boolean demo;
 
+    /** Samples all three live readouts together once per second, regardless of CAN callback rate. */
+    private final Runnable liveTick = new Runnable() {
+        @Override
+        public void run() {
+            if (demo) return;
+            oil.sampleLatest();
+            coolant.sampleLatest();
+            boost.sampleLatest();
+            postDelayed(this, 1000);
+        }
+    };
+
     private final Runnable demoTick = new Runnable() {
         @Override
         public void run() {
@@ -76,6 +88,7 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
         buttons.addView(launchButton, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         buttons.addView(settings, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         addRow(boost, buttons, ROW);
+        postDelayed(liveTick, 1000);
     }
 
     /** Emulator/demo fallback when no factory telemetry is present. */
@@ -96,17 +109,17 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
 
     @Override public void onOil(float celsius) {
         if (demo) return;
-        oil.addSample(celsius);
+        oil.setValue(celsius);
     }
 
     @Override public void onCoolant(float celsius) {
         if (demo) return;
-        coolant.addSample(celsius);
+        coolant.setValue(celsius);
     }
 
     @Override public void onBoost(float psi) {
         if (demo) return;
-        boost.addSample(psi);
+        boost.setValue(psi);
     }
 
     @Override public void onGForce(float lateral, float longitudinal) {
@@ -127,6 +140,7 @@ class TrackApp extends LinearLayout implements CarNModeFeed.Listener {
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(liveTick);
         removeCallbacks(demoTick);
         super.onDetachedFromWindow();
     }

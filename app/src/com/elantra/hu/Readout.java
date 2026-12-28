@@ -10,12 +10,12 @@ import android.graphics.Shader;
 import android.view.View;
 
 /**
- * One grid cell: a label above a large value with its unit, over a graph of the last 5 minutes.
+ * One grid cell: a label above a large value with its unit, over a graph of the last 3 minutes.
  * The graph runs the full width of the cell, with now at the right edge, where marks give its scale.
  */
 class Readout extends View {
-    /** Samples kept, one per second. */
-    static final int HISTORY = 5 * 60;
+    /** Samples kept, one per second (3 minutes). */
+    static final int HISTORY = 3 * 60;
 
     private static final int LABEL_HEIGHT = 18, GAP = 22, VALUE_HEIGHT = 60;
 
@@ -32,8 +32,9 @@ class Readout extends View {
     private final Path path = new Path();
     private final Rect bounds = new Rect();
 
-    private final float[] samples = new float[HISTORY]; // ring buffer
+    private final float[] samples = new float[HISTORY]; // ring buffer, one slot per second
     private int next, count;
+    private float latest = Float.NaN;
 
     /**
      * @param inset space left of the text, in px
@@ -67,8 +68,21 @@ class Readout extends View {
         line.setStrokeWidth(2);
     }
 
-    /** Adds the current reading. Call once per second. */
+    /** Updates the displayed reading without advancing the graph; the 1 Hz ticker samples it. */
+    void setValue(float value) {
+        latest = value;
+        invalidate();
+    }
+
+    /** Appends the latest reading to the 3 minute history. Call once per second. */
+    void sampleLatest() {
+        if (Float.isNaN(latest)) return;
+        addSample(latest);
+    }
+
+    /** Adds a reading and advances the history; used by the demo prefill/clock. */
     void addSample(float value) {
+        latest = value;
         samples[next] = value;
         next = (next + 1) % HISTORY;
         count = Math.min(count + 1, HISTORY);
@@ -83,7 +97,7 @@ class Readout extends View {
         int top = (getHeight() - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
         int valueBaseline = top + LABEL_HEIGHT + GAP + VALUE_HEIGHT;
         drawFlush(canvas, label, top + LABEL_HEIGHT, small);
-        if (count == 0) {
+        if (Float.isNaN(latest) && count == 0) {
             // Before the first live reading arrives, keep the cell's layout and show a neutral placeholder.
             large.setColor(Palette.TEXT_DIM);
             float end = drawFlush(canvas, "--", valueBaseline, large);
@@ -91,7 +105,8 @@ class Readout extends View {
             return;
         }
         large.setColor(Palette.TEXT);
-        String value = Integer.toString(Math.round(sample(count - 1)));
+        float current = Float.isNaN(latest) ? sample(count - 1) : latest;
+        String value = Integer.toString(Math.round(current));
         float end = drawFlush(canvas, value, valueBaseline, large);
         drawShadowed(canvas, unit, end + 10, valueBaseline, small);
     }
