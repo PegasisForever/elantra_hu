@@ -3,10 +3,10 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.73
+package-version=3.79
 short-desc="Elantra N home UI with wireless CarPlay side by side."
 detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Projection patches, banner suppression, hidden user-select auto-login, OTA blocking, N button reset fix, cold-start seat/wheel heat, and hardcoded button remaps."
-changelog="Show music progress bar under current track"
+changelog="Delay injected Siri audio until Siri is listening"
 os=any
 models=any
 depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort,!deflight.buttonmapper
@@ -137,11 +137,9 @@ tool=bin/lp-lib
 args=core
 stop=com.daudio.app.dipo
 
-[patch.11]
+[file.7]
 target=/system/lib/libCarPlayAudio.so
-engine=exec
-tool=bin/lp-lib
-args=audio
+source=files/libCarPlayAudio.so
 stop=com.daudio.app.dipo
 
 [patch.12]
@@ -226,5 +224,13 @@ mode=restart
 name=remap
 kind=sh
 path=svc/remap.sh
+uid=root
+mode=restart
+
+; Re-apply USB ADB at boot when NEMESIS's persisted USB ADB setting is on
+[service.6]
+name=adb
+kind=sh
+path=svc/adb.sh
 uid=root
 mode=restart

@@ -79,10 +79,17 @@ adb shell '/data/local/tmp/nemesis-d root -c "nemesis install --update /data/loc
 Notes:
 
 - Root commands also work with `/system/xbin/nemesis root -c "<cmd>"`.
-- The head unit lacks many shell tools (`head`, `tail`, `find`, `grep`, `wc`, etc.);
-  use `/data/local/tmp/busybox <cmd>` or check the actual binary.
+- The head unit lacks many shell tools (`head`, `tail`, `find`, `grep`, `wc`, etc.).
+  A static BusyBox is available on the device at `/data/local/tmp/busybox`; use
+  `/data/local/tmp/busybox <cmd>` or check the actual binary. Inside
+  `/system/xbin/nemesis root -c "..."` the same path works.
 - ADB can drop briefly during install/update. Re-run `adb wait-for-device` and verify
   with `/system/xbin/nemesis pkg-list`.
+- `nemesis install --update` triggers an **asynchronous reboot** after the command
+  finishes. Do not assume the reboot has completed just because the install command
+  returned. Wait for the unit to boot and confirm with `cat /proc/uptime` (uptime should
+  be small, e.g. tens of seconds) and `sys.boot_completed=1` before testing changes.
+  Our `adb` service should restore USB ADB automatically after the reboot.
 - **The user prefers to perform/confirm reboots themselves.** If a change requires a
   reboot (system patch, boot script, service, `post.sh`), tell the user it is needed
   and let them reboot. Do not reboot autonomously unless they explicitly ask.

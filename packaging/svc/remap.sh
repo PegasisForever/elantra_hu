@@ -9,4 +9,4 @@ case "$D" in /*) ;; *) D=/data/nemesis/apps/elantra.hu ;; esac
 p=$(pm path com.elantra.hu 2>/dev/null)
 apk=${p#package:}
 BOOTCLASSPATH=$b ANDROID_ROOT=/system ANDROID_DATA=/data CLASSPATH="$apk" \
-    /system/bin/app_process /system/bin com.elantra.hu.ButtonRemapRoot "$D/lib/libbmd.so"
+    /system/bin/app_process /system/bin com.elantra.hu.ButtonRemapRoot "$D/lib/libbmd.so" "$apk"
