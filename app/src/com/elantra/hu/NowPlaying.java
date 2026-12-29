@@ -9,6 +9,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -30,20 +31,20 @@ class NowPlaying extends LinearLayout {
         thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
         emptyThumbnail = new ColorDrawable(EMPTY_THUMBNAIL);
         addView(thumbnail, new LayoutParams(HEIGHT, HEIGHT));
-        LinearLayout text = new LinearLayout(context);
-        text.setOrientation(VERTICAL);
-        text.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout text = new FrameLayout(context);
         title = Ui.text(context, "", Ui.medium(context), 30, Palette.TEXT);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        text.addView(title, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams tlp =
+            new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
+        tlp.leftMargin = tlp.rightMargin = 16;
+        text.addView(title, tlp);
         progress = new TrackProgress(context);
-        LayoutParams plp = new LayoutParams(LayoutParams.MATCH_PARENT, 5);
-        plp.topMargin = 4;
+        FrameLayout.LayoutParams plp =
+            new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, 5, Gravity.BOTTOM);
+        plp.rightMargin = 16;
         text.addView(progress, plp);
-        LayoutParams lp = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
-        lp.leftMargin = lp.rightMargin = 16;
-        addView(text, lp);
+        addView(text, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
     }
 
     void clear() {
