@@ -22,6 +22,11 @@ final class CarNowPlaying {
 
     private static final String TAG = "ElantraHU";
     private static final long ART_WAIT_MS = 1800;
+    private static final long WATCH_MS = 2000;
+    private static final long REREQUEST_MS = 8000;
+    private static final int MODE_DIPO = 0x73;
+    private static final String ACTION_MODE_AVAILABLE = "com.hkmc.intent.action.MEDIA_MODE_AVAILABLE";
+    private static final String ACTION_PP_STATUS = "com_phoneprojection_status_change";
     private static final String[] ACTIONS = {"com.hkmc.audio.usb.widgetupdate", "com.hkmc.audio.btaudio.widgetupdate",
         "com.hkmc.radio.widgetupdate", "com.hkmc.radio.dab.widgetupdate", "com.hkmc.sxmradio.widgetupdate",
         "com.hkmc.dipoaudio.widgetupdate", "com.hkmc.gpmaudio.widgetupdate", "com.hkmc.audio.mymusic.widgetupdate",
@@ -33,10 +38,32 @@ final class CarNowPlaying {
     private final Context ctx;
     private final Listener listener;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private boolean on, waitingForArt;
+    private boolean on, waitingForArt, carPlayOn;
     private String action = "", title, artist, artForTitle, shownTitle;
     private Bitmap art, shownArt;
     private int emitSeq;
+    private long lastRequestAt;
+    private final Iap2NowPlaying iap2;
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (!on)
+                return;
+            boolean connected = isCarPlayConnected(ctx);
+            if (connected != carPlayOn) {
+                carPlayOn = connected;
+                Log.i(TAG, "now playing: CarPlay " + (connected ? "connected" : "gone"));
+                iap2.carPlay(connected);
+                if (connected)
+                    requestUpdate();
+            }
+            if (connected && title == null && SystemClock.uptimeMillis() - lastRequestAt > REREQUEST_MS) {
+                iap2.retry();
+                requestUpdate();
+            }
+            ui.postDelayed(this, WATCH_MS);
+        }
+    };
 
     private final Runnable flushPending = () -> {
         if (!on || !waitingForArt)
@@ -54,6 +81,7 @@ final class CarNowPlaying {
     CarNowPlaying(Context ctx, Listener listener) {
         this.ctx = ctx.getApplicationContext();
         this.listener = listener;
+        iap2 = new Iap2NowPlaying(this.ctx, this::requestUpdate);
     }
 
     void start() {
@@ -63,11 +91,19 @@ final class CarNowPlaying {
         IntentFilter f = new IntentFilter();
         for (String a : ACTIONS)
             f.addAction(a);
+        f.addAction(ACTION_MODE_AVAILABLE);
+        f.addAction(ACTION_PP_STATUS);
         try {
             ctx.registerReceiver(rx, f);
         } catch (Throwable t) {
             Log.w(TAG, "now playing receiver", t);
         }
+        requestUpdate();
+        ui.post(watch);
+    }
+
+    private void requestUpdate() {
+        lastRequestAt = SystemClock.uptimeMillis();
         try {
             ctx.sendBroadcast(new Intent("com.hkmc.request.widgetupdate"));
         } catch (Throwable ignored) {
@@ -78,6 +114,8 @@ final class CarNowPlaying {
         if (!on)
             return;
         on = false;
+        ui.removeCallbacks(watch);
+        iap2.carPlay(false);
         try {
             ctx.unregisterReceiver(rx);
         } catch (Throwable ignored) {
@@ -93,6 +131,11 @@ final class CarNowPlaying {
 
     private void handle(Intent i) {
         String act = i.getAction();
+        if (ACTION_MODE_AVAILABLE.equals(act) || ACTION_PP_STATUS.equals(act)) {
+            ui.removeCallbacks(watch);
+            watch.run();
+            return;
+        }
         if (act == null || !isCurrentSource(ctx, act))
             return;
         if (!act.equals(action)) {
@@ -220,6 +263,19 @@ final class CarNowPlaying {
 
     private static boolean isCurrentSource(Context ctx, String act) {
         int m = currentMode(ctx);
+        boolean matched = matches(m, act);
+        if (!matched) {
+            long now = SystemClock.uptimeMillis();
+            if (now - cachedAt > 150) {
+                cachedAt = 0;
+                m = currentMode(ctx);
+                matched = matches(m, act);
+            }
+        }
+        return matched;
+    }
+
+    private static boolean matches(int m, String act) {
         if (m < 0)
             return true;
         boolean radio = act.equals("com.hkmc.radio.widgetupdate");
@@ -235,6 +291,20 @@ final class CarNowPlaying {
         if (m == 131 || m == 132 || m == 134)
             return stream;
         return !radio && !sxm && !bt && !stream && !act.contains("radio.dab");
+    }
+
+    private static boolean isCarPlayConnected(Context ctx) {
+        try {
+            Class<?> c = Class.forName("com.hkmc.mode.ModeManager");
+            Object mm = c.getConstructor(Context.class).newInstance(ctx.getApplicationContext());
+            Object r = c.getMethod("getAvailableMediaModes").invoke(mm);
+            if (r instanceof int[])
+                for (int m : (int[]) r)
+                    if (m == MODE_DIPO)
+                        return true;
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     private static int currentMode(Context ctx) {
