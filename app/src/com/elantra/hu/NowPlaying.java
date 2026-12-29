@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -79,7 +78,6 @@ class NowPlaying extends LinearLayout {
 
     private static final class TrackProgress extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
         private float fraction;
 
         TrackProgress(Context context) {
@@ -105,9 +103,7 @@ class NowPlaying extends LinearLayout {
             if (w <= 0 || h <= 0)
                 return;
             if (fraction > 0) {
-                float r = h / 2f;
-                rect.set(0, 0, w * fraction, h);
-                canvas.drawRoundRect(rect, r, r, fill);
+                canvas.drawRect(0, 0, w * fraction, h, fill);
             }
         }
     }
