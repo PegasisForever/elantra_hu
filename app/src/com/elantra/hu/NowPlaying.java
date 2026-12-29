@@ -41,7 +41,7 @@ class NowPlaying extends LinearLayout {
         text.addView(title, tlp);
         progress = new TrackProgress(context);
         FrameLayout.LayoutParams plp =
-            new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, 5, Gravity.BOTTOM);
+            new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, 3, Gravity.BOTTOM);
         plp.rightMargin = 16;
         text.addView(progress, plp);
         addView(text, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
@@ -78,14 +78,12 @@ class NowPlaying extends LinearLayout {
     }
 
     private static final class TrackProgress extends View {
-        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private float fraction;
 
         TrackProgress(Context context) {
             super(context);
-            track.setColor(Palette.TRACK);
             fill.setColor(Palette.ACCENT);
             setVisibility(INVISIBLE);
         }
@@ -106,10 +104,8 @@ class NowPlaying extends LinearLayout {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0)
                 return;
-            float r = h / 2f;
-            rect.set(0, 0, w, h);
-            canvas.drawRoundRect(rect, r, r, track);
             if (fraction > 0) {
+                float r = h / 2f;
                 rect.set(0, 0, w * fraction, h);
                 canvas.drawRoundRect(rect, r, r, fill);
             }
