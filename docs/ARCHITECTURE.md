@@ -57,8 +57,8 @@ Page order in `SidePanel`:
 `NEMESIS.data` declares:
 
 - App APK (`app/ElantraHU.apk`, component `.MainActivity`).
-- Root services: `fw`, `ota`, `nbutton`, `remap` (`svc/*.sh`; `remap.sh`
-  execs the single `RootDaemon`).
+- Root services: `fw`, `nbutton`, `remap` (`svc/*.sh`; `remap.sh` execs the
+  single `RootDaemon`, which also runs the one-shot OTA check after boot).
 - File/perm/prop installs for wireless CarPlay/AA, Wi-Fi AP, and the CarPlay converter.
 - LivePatch targets:
   - `HKMC_DiPO.odex`, `Iap2ServerApp.odex`, `Bluetooth.odex`,
@@ -94,7 +94,8 @@ Page order in `SidePanel`:
 - `fw.sh`: firewall rules for projection AP/ADB and one-time post-boot USB ADB
   re-apply; `carplay.sh`/`carplay_diag.sh`: run `CarPlayRoot`/`CarPlayDiagRoot`
   via `app_process`.
-- `ota.sh`: disable online OTA packages while preserving `DMClient`/USB update path.
+- `ota.sh`: one-shot check (post-install + `RootDaemon` after boot) that disables online OTA
+  packages while preserving the `DMClient`/USB update path.
 - `nbutton.sh`: N1/N2 mode reset guard.
 - `remap.sh`: exec `RootDaemon` (button remaps with `packaging/lib/libbmd.so` +
   cold-start comfort thread).

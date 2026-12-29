@@ -5,8 +5,7 @@
 # "Unknown component"). Disable the online OTA components/packages that are
 # present instead. DMClient, uagentd and otaagentd stay enabled because the
 # stock USB update / NEMESIS Option 2 USB installer uses them.
-#   ota.sh once   one check, then exit
-#   ota.sh        keep (the NEMESIS root service)
+# Invoked once by postinstall and once by RootDaemon after boot; no persistent service.
 PKGS="com.android.HKMC_ModemFoTAService com.telechips.android.systemupdater"
 OTA_PKG="com.hkmc.system.app.OTAClient"
 DM_PKG="com.hkmc.system.app.DMClient"
@@ -78,9 +77,5 @@ package:$p
     return 0
 }
 
-if [ "$1" = once ]; then ensure; exit 0; fi
-while :; do
-    [ "$(getprop sys.boot_completed)" = 1 ] || { sleep 5; continue; }
-    ensure
-    sleep 30
-done
+ensure
+exit 0
