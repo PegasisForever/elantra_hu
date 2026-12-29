@@ -17,10 +17,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Root helper run by svc/remap.sh (NEMESIS service "remap", app_process). Hardcoded button remaps,
- * no UI/settings: MUTE -> CarPlay Play/Pause; MAP -> Waze; NAV -> Google Maps; RADIO -> YouTube
- * Music; MEDIA -> Gemini; SEEK UP/DOWN -> Uber Driver; VOICE -> CarPlay Siri; CALL -> CarPlay Phone;
- * steering wheel STAR -> hold Siri, play "like this song", release Siri.
+ * Root button remapper run by svc/remap.sh inside RootDaemon (NEMESIS service "remap",
+ * app_process). Hardcoded button remaps, no UI/settings: MUTE -> CarPlay Play/Pause; MAP -> Waze;
+ * NAV -> Google Maps; RADIO -> YouTube Music; MEDIA -> Gemini; SEEK UP/DOWN -> Uber Driver;
+ * VOICE -> CarPlay Siri; CALL -> CarPlay Phone; steering wheel STAR -> hold Siri, play "like this
+ * song", release Siri.
  */
 public final class ButtonRemapRoot {
     private static final String TAG = "ElantraRemap";

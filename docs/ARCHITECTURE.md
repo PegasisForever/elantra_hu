@@ -44,9 +44,11 @@ Page order in `SidePanel`:
   `CarPlayDiagnostics`/`CarPlayDiagRoot` (status line + root probes), `CarPlayRoot`
   (root off/on helper executed via `packaging/svc/carplay.sh`).
 - **Root helpers**: `Root` (shared binder/process/root-shell helpers),
-  `ColdStartComfort` (hardcoded >10 min off + <7 C -> wheel heat + driver seat heat
-  Low), `HomeDefault` (sets HOME), `ButtonRemapRoot` + `ButtonInput` +
-  `ButtonPresses` + `Native`/`app/native/bmd.c` (hardcoded button remaps).
+  `RootDaemon` (single root `app_process` daemon), `ColdStartComfort` (hardcoded
+  >10 min off + <7 C -> wheel heat + driver seat heat Low, run as a
+  `RootDaemon` thread), `HomeDefault` (sets HOME), `ButtonRemapRoot` +
+  `ButtonInput` + `ButtonPresses` + `Native`/`app/native/bmd.c` (hardcoded button
+  remaps).
 - **Stubs**: `app/stubs/com/hkmc/micom/NMode*.java` are compile-only declarations of
   OEM classes, not packaged.
 
@@ -55,7 +57,8 @@ Page order in `SidePanel`:
 `NEMESIS.data` declares:
 
 - App APK (`app/ElantraHU.apk`, component `.MainActivity`).
-- Root services: `fw`, `extnet`, `ota`, `nbutton`, `comfort`, `remap` (`svc/*.sh`).
+- Root services: `fw`, `extnet`, `ota`, `nbutton`, `remap` (`svc/*.sh`; `remap.sh`
+  execs the single `RootDaemon`).
 - File/perm/prop installs for wireless CarPlay/AA, Wi-Fi AP, and the CarPlay converter.
 - LivePatch targets:
   - `HKMC_DiPO.odex`, `Iap2ServerApp.odex`, `Bluetooth.odex`,
@@ -88,13 +91,14 @@ Page order in `SidePanel`:
 
 ### Services (`svc/`)
 
-- `fw.sh`: firewall rules for projection AP/ADB; `carplay.sh`/`carplay_diag.sh`: run
-  `CarPlayRoot`/`CarPlayDiagRoot` via `app_process`.
+- `fw.sh`: firewall rules for projection AP/ADB and one-time post-boot USB ADB
+  re-apply; `carplay.sh`/`carplay_diag.sh`: run `CarPlayRoot`/`CarPlayDiagRoot`
+  via `app_process`.
 - `extnet.sh`: keep projection network aligned with external USB hotspot if present.
 - `ota.sh`: disable online OTA packages while preserving `DMClient`/USB update path.
 - `nbutton.sh`: N1/N2 mode reset guard.
-- `comfort.sh`: launch `ColdStartComfort` root helper.
-- `remap.sh`: launch `ButtonRemapRoot` with `packaging/lib/libbmd.so`.
+- `remap.sh`: exec `RootDaemon` (button remaps with `packaging/lib/libbmd.so` +
+  cold-start comfort thread).
 
 ## Build pipeline
 

@@ -17,10 +17,14 @@
 # hotspot's, checked whenever the AP configuration file changes (#143).
 # While Wireless ADB is on, the chain also accepts TCP 5555 on wlan0 from anywhere (a car on a home network
 # as a Wi-Fi client); the stock firewall drops it otherwise (#137).
+# Also re-applies USB ADB once after boot when it is persisted: this head unit resets the USB
+# gadget/adbd at boot, so the NEMESIS checkbox stays checked but the USB port does not come back as
+# an ADB device. It cycles the NEMESIS ADB toggle once per boot, as adb.sh used to do.
 #   fw.sh        keep (the service)
 #   fw.sh down   take everything out (preuninstall)
 #   fw.sh once   one check, then exit
 C=NEM_WPP
+ADB_STATE=$EWF_ROOT/data/nemesis/epp/state/adb_usb_boot
 ADB_PORT=5555
 D=${0%/*}/..
 # EWF_ROOT is only set by tests/ewf_fw_test.sh
@@ -175,6 +179,36 @@ booted() {
     BOOTED=1
 }
 
+adb_apply() {
+    local p boot state_boot
+    p=$(getprop persist.sys.usb.config)
+    case ",$p," in
+    *,adb,*)
+        boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+        state_boot=$(cat "$ADB_STATE" 2>/dev/null)
+        [ "$state_boot" = "$boot" ] && { say "USB ADB already re-applied this boot"; return; }
+        say "USB ADB persisted but USB gadget needs re-applying (conf=$(getprop sys.usb.config) state=$(cat /sys/class/android_usb/android0/state 2>/dev/null))"
+        /system/xbin/nemesis adb usb-off >/dev/null 2>&1
+        sleep 1
+        /system/xbin/nemesis adb usb-on >/dev/null 2>&1
+        sleep 1
+        say "USB ADB re-applied (conf=$(getprop sys.usb.config) state=$(cat /sys/class/android_usb/android0/state 2>/dev/null))"
+        mkdir -p /data/nemesis/epp/state
+        echo "$boot" > "$ADB_STATE"
+        ;;
+    *)
+        say "USB ADB not enabled (persist=$p)"
+        ;;
+    esac
+}
+
+adb_boot() {
+    [ -n "$ADB_BOOT" ] && return
+    [ "$(getprop sys.boot_completed)" = 1 ] || return
+    ADB_BOOT=1
+    ( sleep 2; adb_apply ) &
+}
+
 keep() {
     local v cmd t=0 m=
     case $(getprop init.svc.iptrules) in running|restarting) return ;; esac # the stock firewall is loading
@@ -203,6 +237,7 @@ keep() {
 if [ "$1" = down ]; then down 4; down 6; exit 0; fi
 if [ "$1" = once ]; then apon; [ -n "$APON" ] && apsync; keep; exit 0; fi
 while :; do
+    adb_boot
     apon
     [ -n "$APON" ] && apsync
     booted && keep

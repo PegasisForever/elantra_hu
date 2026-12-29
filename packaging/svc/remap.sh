@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Runs ButtonRemapRoot as root through app_process: hardcoded steering wheel/console key remaps.
+# Runs the single root daemon (button remaps + cold-start comfort) through app_process.
 b=$BOOTCLASSPATH
 [ -n "$b" ] || while read x y z; do
     [ "$x" = export ] && [ "$y" = BOOTCLASSPATH ] && b=$z
@@ -8,5 +8,5 @@ D=${0%/svc/*}
 case "$D" in /*) ;; *) D=/data/nemesis/apps/elantra.hu ;; esac
 p=$(pm path com.elantra.hu 2>/dev/null)
 apk=${p#package:}
-BOOTCLASSPATH=$b ANDROID_ROOT=/system ANDROID_DATA=/data CLASSPATH="$apk" \
-    /system/bin/app_process /system/bin com.elantra.hu.ButtonRemapRoot "$D/lib/libbmd.so" "$apk"
+export BOOTCLASSPATH="$b" ANDROID_ROOT=/system ANDROID_DATA=/data CLASSPATH="$apk"
+exec /system/bin/app_process /system/bin com.elantra.hu.RootDaemon "$D/lib/libbmd.so" "$apk"

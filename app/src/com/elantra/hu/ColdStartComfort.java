@@ -20,9 +20,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Root helper run by svc/comfort.sh (NEMESIS service "comfort", app_process). Hardcoded cold-start
- * rule: car off > 10 min and outside temp < 7 C -> steering wheel heat ON and driver seat heat Low.
- * A heartbeat file rewritten every 30 s measures the power-off gap.
+ * Root daemon thread hosted by RootDaemon (NEMESIS service "remap", app_process). Hardcoded
+ * cold-start rule: car off > 10 min and outside temp < 7 C -> steering wheel heat ON and driver seat
+ * heat Low. A heartbeat file rewritten every 30 s measures the power-off gap.
  */
 public final class ColdStartComfort {
     private static final long OFF_MIN_MS = 10L * 60L * 1000L, HEARTBEAT_MS = 30000L;
@@ -59,16 +59,41 @@ public final class ColdStartComfort {
     }
 
     public static void main(String[] args) {
-        log("Cold start seat/wheel comfort starting (off >10 min, temp <7 C)");
         try {
-            waitForClock();
-            waitForService(usmName());
-            listenDatc();
-            run();
+            runDaemon();
         } catch (Throwable t) {
             log("stopped: " + t);
             System.exit(1);
         }
+    }
+
+    /** Start the comfort loop on a background thread of the shared root daemon. */
+    static void startInBackground() {
+        Thread t = new Thread(() -> {
+            while (!Thread.currentThread().isInterrupted()) {
+                try {
+                    runDaemon();
+                    return;
+                } catch (Throwable e) {
+                    log("stopped: " + e);
+                    try {
+                        Thread.sleep(5000L);
+                    } catch (InterruptedException ie) {
+                        return;
+                    }
+                }
+            }
+        }, "ElantraComfort");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void runDaemon() throws Exception {
+        log("Cold start seat/wheel comfort starting (off >10 min, temp <7 C)");
+        waitForClock();
+        waitForService(usmName());
+        listenDatc();
+        run();
     }
 
     private static void run() throws Exception {

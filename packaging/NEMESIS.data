@@ -3,10 +3,10 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.83
+package-version=3.84
 short-desc="Elantra N home UI with wireless CarPlay side by side."
 detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Projection patches, banner suppression, hidden user-select auto-login, OTA blocking, N button reset fix, cold-start seat/wheel heat, and hardcoded button remaps."
-changelog="Disable stock radio, HD data, and voice assistant apps"
+changelog="Merge root helpers and boot ADB into fewer processes"
 os=any
 models=any
 depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort,!deflight.buttonmapper
@@ -211,26 +211,10 @@ type=hidden
 key=calls
 type=hidden
 
-; Hardcoded cold-start comfort: after >10 min off and outside temp <7 C, wheel heat + driver seat heat Low
+; Single root daemon: hardcoded button remaps + cold-start comfort (wheel/seat heat)
 [service.4]
-name=comfort
-kind=sh
-path=svc/comfort.sh
-uid=root
-mode=restart
-
-; Hardcoded button remaps: MUTE->Play/Pause; MAP/NAV/RADIO/MEDIA/SEEK->CarPlay apps
-[service.5]
 name=remap
 kind=sh
 path=svc/remap.sh
-uid=root
-mode=restart
-
-; Re-apply USB ADB at boot when NEMESIS's persisted USB ADB setting is on
-[service.6]
-name=adb
-kind=sh
-path=svc/adb.sh
 uid=root
 mode=restart
