@@ -24,6 +24,7 @@ final class CarNowPlaying {
 
     private static final String TAG = "ElantraHU";
     private static final long ART_WAIT_MS = 1800;
+    private static final long ART_GRACE_MS = 3000;
     private static final long WATCH_MS = 2000;
     private static final long REREQUEST_MS = 8000;
     private static final int MODE_DIPO = 0x73;
@@ -43,8 +44,8 @@ final class CarNowPlaying {
     private boolean on, waitingForArt, carPlayOn;
     private String action = "", title, artist, artForTitle, shownTitle;
     private Bitmap art, shownArt;
+    private long artAt;
     private long position = -1, duration = -1, shownPos = -1, shownDur = -1;
-    private int emitSeq;
     private long lastRequestAt;
     private final Iap2NowPlaying iap2;
     private final Runnable watch = new Runnable() {
@@ -130,6 +131,7 @@ final class CarNowPlaying {
         ui.removeCallbacks(flushPending);
         title = artist = artForTitle = null;
         art = null;
+        artAt = 0;
         position = duration = -1;
     }
 
@@ -160,6 +162,7 @@ final class CarNowPlaying {
                     artist = null;
                     art = null;
                     artForTitle = null;
+                    artAt = 0;
                 }
                 title = t;
                 emit();
@@ -171,12 +174,16 @@ final class CarNowPlaying {
             String t = clean(i.getStringExtra("filename"));
             if (t != null && !t.equals(title)) {
                 newTitle = true;
+                long now = SystemClock.uptimeMillis();
+                boolean keepArt = art != null
+                    && (t.equals(artForTitle) || (artAt > 0 && now - artAt < ART_GRACE_MS));
                 title = t;
                 artist = null;
                 position = duration = -1;
-                if (artForTitle != null && !artForTitle.equals(t)) {
+                if (!keepArt) {
                     art = null;
                     artForTitle = null;
+                    artAt = 0;
                 }
                 waitingForArt = false;
                 ui.removeCallbacks(flushPending);
@@ -187,12 +194,14 @@ final class CarNowPlaying {
             artist = cleanArtist(i.getStringExtra("artist_name"));
         boolean gotArt = false;
         byte[] b = i.getByteArrayExtra("artwork_raw_image");
-        if (b != null && b.length > 0 && art == null) {
+        if (b != null && b.length > 0) {
             try {
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inSampleSize = 2;
                 art = BitmapFactory.decodeByteArray(b, 0, b.length, o);
                 gotArt = art != null;
+                if (gotArt)
+                    artAt = SystemClock.uptimeMillis();
             } catch (Throwable ignored) {
             }
         }
@@ -244,21 +253,13 @@ final class CarNowPlaying {
         shownArt = art;
         shownPos = position;
         shownDur = duration;
-        final String shown = title;
-        final Bitmap bitmap = art;
-        final long pos = position, dur = duration;
-        final int seq = ++emitSeq;
-        if (trackChanged)
+        if (trackChanged) {
             Log.i(TAG,
-                "now playing: " + (shown == null ? "none" : shown) + (artist == null ? "" : " / " + artist)
-                    + (bitmap == null ? "" : " [art]"));
-        ui.post(() -> {
-            if (!on || seq != emitSeq)
-                return;
-            if (trackChanged)
-                listener.onTrack(shown, bitmap);
-            listener.onProgress(pos, dur);
-        });
+                "now playing: " + (title == null ? "none" : title) + (artist == null ? "" : " / " + artist)
+                    + (art == null ? "" : " [art]"));
+            listener.onTrack(title, art);
+        }
+        listener.onProgress(position, duration);
     }
 
     private static boolean equals(String a, String b) {
