@@ -35,6 +35,8 @@ final class ButtonInput {
         REMAP.put("SHORTCUT_MEDIA", "media");
         REMAP.put("SEEK_UP", "seek_up");
         REMAP.put("SEEK_DOWN", "seek_down");
+        REMAP.put("SHORTCUT_PTT", "voice");
+        REMAP.put("CALL", "call");
     }
 
     interface Sink {

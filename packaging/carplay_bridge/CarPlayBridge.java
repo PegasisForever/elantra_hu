@@ -19,6 +19,7 @@ public final class CarPlayBridge {
     private static final String TAG = "ElantraRemap";
     private static final String ACTION = "com.elantra.hu.action.CARPLAY_UI";
     private static final String BUTTON = "#C:";
+    private static final String SIRI = "#Siri";
 
     private static volatile Object service;
     private static volatile Method requestUI;
@@ -69,6 +70,10 @@ public final class CarPlayBridge {
             button(key, s, url.substring(BUTTON.length()));
             return;
         }
+        if (SIRI.equals(url)) {
+            siri(key, s);
+            return;
+        }
         try {
             requestUI.invoke(s, url);
             Log.i(TAG, key + " -> requestUI(\"" + url + "\")");
@@ -98,6 +103,30 @@ public final class CarPlayBridge {
             Log.i(TAG, key + " -> CarPlay " + name);
         } catch (Throwable t) {
             Log.e(TAG, key + ": CarPlay " + name + " failed", t);
+        }
+    }
+
+    /** Start Siri the way the car's voice key does: requestSiriAction(ButtonDown), then ButtonUp. */
+    static void siri(final String key, final Object s) {
+        try {
+            Class<?> sa =
+                Class.forName("com.daudio.app.dipo.telechips.CarPlaySiriAction", false, s.getClass().getClassLoader());
+            final Method req = s.getClass().getMethod("requestSiriAction", sa);
+            final Object down = sa.getField("ButtonDown").get(null), up = sa.getField("ButtonUp").get(null);
+            req.invoke(s, down);
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        req.invoke(s, up);
+                    } catch (Throwable t) {
+                        Log.e(TAG, key + ": Siri up", t);
+                    }
+                }
+            }, 100L);
+            Log.i(TAG, key + " -> Siri");
+        } catch (Throwable t) {
+            Log.e(TAG, key + ": Siri failed", t);
         }
     }
 }

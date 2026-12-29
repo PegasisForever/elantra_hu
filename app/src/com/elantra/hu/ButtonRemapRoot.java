@@ -13,7 +13,7 @@ import java.util.Locale;
 /**
  * Root helper run by svc/remap.sh (NEMESIS service "remap", app_process). Hardcoded button remaps,
  * no UI/settings: MUTE -> CarPlay Play/Pause; MAP -> Waze; NAV -> Google Maps; RADIO -> YouTube
- * Music; MEDIA -> Gemini; SEEK UP/DOWN -> Uber Driver.
+ * Music; MEDIA -> Gemini; SEEK UP/DOWN -> Uber Driver; VOICE -> CarPlay Siri; CALL -> CarPlay Phone.
  */
 public final class ButtonRemapRoot {
     private static final String TAG = "ElantraRemap";
@@ -75,6 +75,18 @@ public final class ButtonRemapRoot {
         if ("mute".equals(key)) {
             log("MUTE -> CarPlay Play/Pause");
             sendUi("#C:PlayOrPause", 0);
+            return;
+        }
+        if ("voice".equals(key)) {
+            log("VOICE -> CarPlay Siri");
+            broadcast(new Intent(SHORTCUT_ACTION).putExtra("CarPlayMode", 0));
+            sendUi("#Siri", 600L);
+            return;
+        }
+        if ("call".equals(key)) {
+            log("CALL -> CarPlay Phone");
+            broadcast(new Intent(SHORTCUT_ACTION).putExtra("CarPlayMode", 0));
+            sendUi("mobilephone:", 600L);
             return;
         }
         for (String[] app : APPS) {

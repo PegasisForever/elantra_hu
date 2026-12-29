@@ -18,7 +18,7 @@
 .method constructor <init>()V
     .registers 1
 
-    .line 37
+    .line 40
     invoke-direct {p0}, Landroid/content/BroadcastReceiver;-><init>()V
 
     return-void
@@ -29,19 +29,20 @@
 .method public onReceive(Landroid/content/Context;Landroid/content/Intent;)V
     .registers 7
 
-    .line 39
+    .line 43
     const-string p1, "target"
 
     invoke-virtual {p2, p1}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object p1
 
-    .line 40
+    .line 44
     if-nez p1, :cond_9
 
+    .line 45
     return-void
 
-    .line 41
+    .line 46
     :cond_9
     const-string v0, "key"
 
@@ -49,7 +50,7 @@
 
     move-result-object v0
 
-    .line 42
+    .line 47
     const-string v1, "delay"
 
     const-wide/16 v2, 0x0
@@ -58,7 +59,7 @@
 
     move-result-wide v1
 
-    .line 43
+    .line 48
     new-instance p2, Landroid/os/Handler;
 
     invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
@@ -73,6 +74,6 @@
 
     invoke-virtual {p2, v3, v1, v2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
-    .line 46
+    .line 54
     return-void
 .end method

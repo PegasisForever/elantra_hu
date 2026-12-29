@@ -38,7 +38,7 @@
         }
     .end annotation
 
-    .line 81
+    .line 93
     iput-object p1, p0, Lcom/elantra/hu/CarPlayBridge$2;->val$on:Ljava/lang/reflect/Method;
 
     iput-object p2, p0, Lcom/elantra/hu/CarPlayBridge$2;->val$s:Ljava/lang/Object;
@@ -59,7 +59,7 @@
 .method public run()V
     .registers 6
 
-    .line 83
+    .line 97
     :try_start_0
     iget-object v0, p0, Lcom/elantra/hu/CarPlayBridge$2;->val$on:Ljava/lang/reflect/Method;
 
@@ -87,11 +87,14 @@
     :try_end_16
     .catchall {:try_start_0 .. :try_end_16} :catchall_17
 
+    .line 100
     goto :goto_3e
 
+    .line 98
     :catchall_17
     move-exception v0
 
+    .line 99
     new-instance v1, Ljava/lang/StringBuilder;
 
     invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
@@ -128,7 +131,7 @@
 
     invoke-static {v2, v1, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
 
-    .line 84
+    .line 101
     :goto_3e
     return-void
 .end method
