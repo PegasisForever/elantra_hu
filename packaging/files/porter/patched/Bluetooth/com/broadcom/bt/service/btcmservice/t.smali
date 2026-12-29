@@ -740,6 +740,21 @@
     goto/16 :goto_9
 
     :sswitch_2d5
+    new-instance v0, Ljava/io/File;
+
+    const-string v1, "/data/local/tmp/elantra_bt_off"
+
+    invoke-direct {v0, v1}, Ljava/io/File;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_2d5_run
+
+    goto/16 :goto_9
+
+    :cond_2d5_run
     const/16 v0, 0xa
 
     invoke-static {}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->eq()Landroid/bluetooth/BluetoothAdapter;

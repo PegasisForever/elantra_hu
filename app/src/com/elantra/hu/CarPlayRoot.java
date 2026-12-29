@@ -10,6 +10,8 @@ public final class CarPlayRoot {
     private static final String TAG = "ElantraHU";
     private static final String[] APPS = {
         "com.daudio.app.dipo", "com.daudio.app.phoneprojection", "com.tcc.iap2server"};
+    /** Gate read by the patched Bluetooth BTCM 999 handler so it does not auto re-enable BT. */
+    private static final String BT_OFF_MARKER = "/data/local/tmp/elantra_bt_off";
 
     private CarPlayRoot() {
     }
@@ -51,6 +53,7 @@ public final class CarPlayRoot {
                 Log.i(TAG, "carplay off: stopped " + app + " pid " + pid);
             }
         }
+        btMarker(true);
         bluetooth(false);
         dipoReset();
         Log.i(TAG, "carplay off: packages disabled, bluetooth off, done");
@@ -66,6 +69,7 @@ public final class CarPlayRoot {
             }
         }
         dipoReset();
+        btMarker(false);
         bluetooth(true);
         startAll();
         Log.i(TAG, "carplay on: done");
@@ -82,6 +86,7 @@ public final class CarPlayRoot {
     }
 
     private static void boot() throws Exception {
+        btMarker(false);
         String disabled = sh("pm list packages -d");
         boolean found = false;
         for (String app : APPS)
@@ -101,6 +106,15 @@ public final class CarPlayRoot {
     private static void enablePackages() throws Exception {
         for (String app : APPS)
             sh("pm enable " + app);
+    }
+
+    private static void btMarker(boolean on) throws Exception {
+        if (on) {
+            sh("rm -f " + BT_OFF_MARKER + "; echo 1 > " + BT_OFF_MARKER + "; chmod 644 " + BT_OFF_MARKER);
+        } else {
+            sh("rm -f " + BT_OFF_MARKER);
+        }
+        Log.i(TAG, "carplay: bluetooth hold-off marker " + (on ? "set" : "cleared"));
     }
 
     /** Enable/disable the Bluetooth radio through the BluetoothManagerService (non-persistent). */

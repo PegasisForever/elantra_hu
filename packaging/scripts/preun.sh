@@ -50,4 +50,5 @@ if [ -n "$applied$marker" ] || [ -e "$ST/softap.md5" ] || [ -d "${EXTNET_IFDIR:-
 fi
 
 rm -f "$ST/projection_net" "$ST/projection_net.tmp" "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/ext-applied"
+rm -f /data/local/tmp/elantra_bt_off
 exit 0
