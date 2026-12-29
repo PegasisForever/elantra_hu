@@ -32,6 +32,17 @@ pm disable com.mobis.splitscreen.right >/dev/null 2>&1 || true
 # Keep the stock MNSOFT navigation/map app out of the car; we map to Waze/Google Maps instead.
 pm disable com.mnsoft.navi >/dev/null 2>&1 || true
 pm disable com.mnsoft.navipopupservice >/dev/null 2>&1 || true
+# Stock HD Radio data and radio app are unused; RADIO maps to YouTube Music.
+pm disable com.hkmc.av.app.hddata >/dev/null 2>&1 || true
+pm disable com.hkmc.av.app.radiona >/dev/null 2>&1 || true
+# Stock voice assistant stack; MEDIA maps to Gemini. VoiceHandler is persistent, so stop its
+# service explicitly; otherwise it keeps running until the next reboot.
+pm disable com.mobis.voicehandler >/dev/null 2>&1 || true
+pm disable com.hkmc.mediazen.siri >/dev/null 2>&1 || true
+pm disable com.SoundHound >/dev/null 2>&1 || true
+pm disable com.android.voicedialer >/dev/null 2>&1 || true
+pm disable com.hkmc.system.app.voiceinfomenu >/dev/null 2>&1 || true
+am stopservice -n com.mobis.voicehandler/.VoiceHandlerService >/dev/null 2>&1 || true
 
 # Restore app settings saved by preun.sh before an update removed the old APK.
 PREFS=/data/data/com.elantra.hu/shared_prefs
