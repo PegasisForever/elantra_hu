@@ -54,7 +54,17 @@ final class FactoryCarData implements CarData {
         });
         weatherFeed.start(listener::onWeather);
         odometerFeed.start(listener::onOdometer);
-        nowPlaying = new CarNowPlaying(context, listener::onTrack);
+        nowPlaying = new CarNowPlaying(context, new CarNowPlaying.Listener() {
+            @Override
+            public void onTrack(String title, android.graphics.Bitmap art) {
+                listener.onTrack(title, art);
+            }
+
+            @Override
+            public void onProgress(long positionMs, long durationMs) {
+                listener.onProgress(positionMs, durationMs);
+            }
+        });
         nowPlaying.start();
     }
 

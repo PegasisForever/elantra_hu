@@ -2,20 +2,26 @@ package com.elantra.hu;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Currently playing track: square thumbnail flush left, title on its right. */
+/** Currently playing track: square thumbnail flush left, title and progress bar on its right. */
 class NowPlaying extends LinearLayout {
     static final int HEIGHT = 56;
     private static final int EMPTY_THUMBNAIL = 0xFF3A3A3C;
     private final ImageView thumbnail;
     private final TextView title;
     private final ColorDrawable emptyThumbnail;
+    private final TrackProgress progress;
+    private String current;
 
     NowPlaying(Context context) {
         super(context);
@@ -24,16 +30,26 @@ class NowPlaying extends LinearLayout {
         thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
         emptyThumbnail = new ColorDrawable(EMPTY_THUMBNAIL);
         addView(thumbnail, new LayoutParams(HEIGHT, HEIGHT));
-        title = Ui.text(context, "", Ui.medium(context), 32, Palette.TEXT);
+        LinearLayout text = new LinearLayout(context);
+        text.setOrientation(VERTICAL);
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        title = Ui.text(context, "", Ui.medium(context), 30, Palette.TEXT);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        LayoutParams lp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
+        text.addView(title, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        progress = new TrackProgress(context);
+        LayoutParams plp = new LayoutParams(LayoutParams.MATCH_PARENT, 5);
+        plp.topMargin = 4;
+        text.addView(progress, plp);
+        LayoutParams lp = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
         lp.leftMargin = lp.rightMargin = 16;
-        addView(title, lp);
+        addView(text, lp);
     }
 
     void clear() {
+        current = null;
         title.setText("");
+        progress.setProgress(-1, -1);
         thumbnail.setVisibility(GONE);
         thumbnail.setImageDrawable(null);
     }
@@ -43,11 +59,59 @@ class NowPlaying extends LinearLayout {
             clear();
             return;
         }
+        if (!name.equals(current)) {
+            current = name;
+            progress.setProgress(-1, -1);
+        }
         title.setText(name);
         thumbnail.setVisibility(VISIBLE);
         if (thumbnailBitmap == null)
             thumbnail.setImageDrawable(emptyThumbnail);
         else
             thumbnail.setImageBitmap(thumbnailBitmap);
+    }
+
+    void setProgress(long positionMs, long durationMs) {
+        if (current != null)
+            progress.setProgress(positionMs, durationMs);
+    }
+
+    private static final class TrackProgress extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private float fraction;
+
+        TrackProgress(Context context) {
+            super(context);
+            track.setColor(Palette.TRACK);
+            fill.setColor(Palette.ACCENT);
+            setVisibility(INVISIBLE);
+        }
+
+        void setProgress(long positionMs, long durationMs) {
+            if (positionMs < 0 || durationMs <= 0) {
+                fraction = 0;
+                setVisibility(INVISIBLE);
+                return;
+            }
+            fraction = Math.max(0f, Math.min(1f, positionMs / (float) durationMs));
+            setVisibility(VISIBLE);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0)
+                return;
+            float r = h / 2f;
+            rect.set(0, 0, w, h);
+            canvas.drawRoundRect(rect, r, r, track);
+            if (fraction > 0) {
+                rect.set(0, 0, w * fraction, h);
+                canvas.drawRoundRect(rect, r, r, fill);
+            }
+        }
     }
 }

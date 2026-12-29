@@ -22,7 +22,7 @@ hu g LAT LON             hold a g force (+lat right turn, +lon accelerating)
 hu weather GUST ANGLE TEMP PRESS   simulate weather (0 headwind, 90 from right, -90 from left, 180 tailwind, 999 unknown)
 hu odo KM                simulate the odometer
 hu run                    simulate a launch to 210 km/h and back to a stop (30 s)
-hu track "Song name"     simulate the playing track
+hu track "Song name" [seconds]   simulate the playing track with progress
 hu focus                 currently focused window
 hu log [logcat args]     dump logcat
 hu adb ...               raw adb against this emulator
@@ -69,7 +69,9 @@ Y
  carplay)
   case "${1:-}" in on) v=true;; off) v=false;; *) usage; exit 1;; esac
   a shell am broadcast -a com.elantra.hu.CARPLAY --ez connected "$v" >/dev/null;;
- track) a shell "am broadcast -a com.elantra.hu.TRACK --es title '${1//\'/\'\\\'\'}'" >/dev/null;;
+ track)
+  d=$(( ${2:-210} * 1000 ))
+  a shell "am broadcast -a com.elantra.hu.TRACK --es title '${1//\'/\'\\\'\'}' --ei duration $d" >/dev/null;;
  g) a shell am broadcast -a com.elantra.hu.GFORCE --ef lat "$1" --ef lon "$2" >/dev/null;;
  weather) a shell am broadcast -a com.elantra.hu.WEATHER --ei gust "$1" --ei angle "$2" --ei temp "$3" --ei press "$4" >/dev/null;;
  odo) a shell am broadcast -a com.elantra.hu.ODOMETER --ei km "$1" >/dev/null;;

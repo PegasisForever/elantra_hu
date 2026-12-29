@@ -18,6 +18,8 @@ import android.util.Log;
 final class CarNowPlaying {
     interface Listener {
         void onTrack(String title, Bitmap art);
+
+        void onProgress(long positionMs, long durationMs);
     }
 
     private static final String TAG = "ElantraHU";
@@ -41,6 +43,7 @@ final class CarNowPlaying {
     private boolean on, waitingForArt, carPlayOn;
     private String action = "", title, artist, artForTitle, shownTitle;
     private Bitmap art, shownArt;
+    private long position = -1, duration = -1, shownPos = -1, shownDur = -1;
     private int emitSeq;
     private long lastRequestAt;
     private final Iap2NowPlaying iap2;
@@ -127,6 +130,7 @@ final class CarNowPlaying {
         ui.removeCallbacks(flushPending);
         title = artist = artForTitle = null;
         art = null;
+        position = duration = -1;
     }
 
     private void handle(Intent i) {
@@ -169,6 +173,7 @@ final class CarNowPlaying {
                 newTitle = true;
                 title = t;
                 artist = null;
+                position = duration = -1;
                 if (artForTitle != null && !artForTitle.equals(t)) {
                     art = null;
                     artForTitle = null;
@@ -193,6 +198,19 @@ final class CarNowPlaying {
         }
         if (art != null && title != null)
             artForTitle = title;
+        android.os.Bundle x = i.getExtras();
+        Object total = x == null ? null : x.get("audio_total_time");
+        Object current = x == null ? null : x.get("audio_current_time");
+        boolean secs = false;
+        if (total instanceof Number) {
+            long t = ((Number) total).longValue();
+            secs = t > 0 && t < 20000; // some feeds send seconds
+            duration = secs ? t * 1000 : t;
+        }
+        if (current instanceof Number) {
+            long p = ((Number) current).longValue();
+            position = secs ? p * 1000 : p;
+        }
         if (newTitle) {
             ui.removeCallbacks(flushPending);
             if (art != null) {
@@ -218,19 +236,28 @@ final class CarNowPlaying {
     private void emit() {
         if (!on)
             return;
-        if (equals(shownTitle, title) && shownArt == art)
+        boolean trackChanged = !equals(shownTitle, title) || shownArt != art;
+        boolean progressChanged = shownPos != position || shownDur != duration;
+        if (!trackChanged && !progressChanged)
             return;
         shownTitle = title;
         shownArt = art;
+        shownPos = position;
+        shownDur = duration;
         final String shown = title;
         final Bitmap bitmap = art;
+        final long pos = position, dur = duration;
         final int seq = ++emitSeq;
-        Log.i(TAG,
-            "now playing: " + (shown == null ? "none" : shown) + (artist == null ? "" : " / " + artist)
-                + (bitmap == null ? "" : " [art]"));
+        if (trackChanged)
+            Log.i(TAG,
+                "now playing: " + (shown == null ? "none" : shown) + (artist == null ? "" : " / " + artist)
+                    + (bitmap == null ? "" : " [art]"));
         ui.post(() -> {
-            if (on && seq == emitSeq)
+            if (!on || seq != emitSeq)
+                return;
+            if (trackChanged)
                 listener.onTrack(shown, bitmap);
+            listener.onProgress(pos, dur);
         });
     }
 

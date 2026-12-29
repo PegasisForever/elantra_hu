@@ -22,6 +22,8 @@ interface CarData {
         void onOdometer(int km);
 
         void onTrack(String title, Bitmap art);
+
+        void onProgress(long positionMs, long durationMs);
     }
 
     void start(Listener listener);

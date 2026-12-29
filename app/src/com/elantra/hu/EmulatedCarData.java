@@ -37,6 +37,8 @@ final class EmulatedCarData implements CarData {
 
     private final Runnable demoTick = () -> runDemoTick();
     private final Runnable launchStep = () -> runLaunchStep();
+    private final Runnable trackProgress = () -> runTrackProgress();
+    private long trackPos, trackDur;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -60,7 +62,18 @@ final class EmulatedCarData implements CarData {
             } else if (ACTION_LAUNCH.equals(action)) {
                 startLaunch();
             } else if (ACTION_TRACK.equals(action)) {
-                listener.onTrack(intent.getStringExtra("title"), (Bitmap) null);
+                String title = intent.getStringExtra("title");
+                listener.onTrack(title, (Bitmap) null);
+                main.removeCallbacks(trackProgress);
+                if (title != null && !title.trim().isEmpty()) {
+                    trackDur = Math.max(0, intent.getIntExtra("duration", 210000));
+                    trackPos = 0;
+                    listener.onProgress(trackPos, trackDur);
+                    if (trackDur > 0)
+                        main.postDelayed(trackProgress, 500L);
+                } else {
+                    listener.onProgress(-1, -1);
+                }
             } else if (ACTION_CARPLAY.equals(action)) {
                 boolean connected = intent.getBooleanExtra("connected", false);
                 CarPlaySwitch.emulatedConnected(connected);
@@ -105,6 +118,7 @@ final class EmulatedCarData implements CarData {
         launchRunning = false;
         main.removeCallbacks(demoTick);
         main.removeCallbacks(launchStep);
+        main.removeCallbacks(trackProgress);
         try {
             context.unregisterReceiver(receiver);
         } catch (Throwable ignored) {
@@ -137,6 +151,16 @@ final class EmulatedCarData implements CarData {
         }
         demoTime += DEMO_TICK_MS / 1000.0;
         main.postDelayed(demoTick, DEMO_TICK_MS);
+    }
+
+    private void runTrackProgress() {
+        if (!started || listener == null || trackDur <= 0)
+            return;
+        trackPos += 500L;
+        if (trackPos > trackDur)
+            trackPos = 0;
+        listener.onProgress(trackPos, trackDur);
+        main.postDelayed(trackProgress, 500L);
     }
 
     private void runLaunchStep() {

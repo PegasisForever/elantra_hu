@@ -104,6 +104,11 @@ class SidePanel extends LinearLayout implements CarData.Listener {
         music.setTrack(title, art);
     }
 
+    @Override
+    public void onProgress(long positionMs, long durationMs) {
+        music.setProgress(positionMs, durationMs);
+    }
+
     private void addRow(View view, int height) {
         addView(view, new LayoutParams(LayoutParams.MATCH_PARENT, height));
     }
