@@ -3,10 +3,10 @@ version=1.2
 id=elantra.hu
 name=Elantra HU
 type=application
-package-version=3.84
+package-version=3.85
 short-desc="Elantra N home UI with wireless CarPlay side by side."
 detailed-desc="Custom Elantra N UI with live gauges left and wireless CarPlay 1280x720 right. Projection patches, banner suppression, hidden user-select auto-login, OTA blocking, N button reset fix, cold-start seat/wheel heat, and hardcoded button remaps."
-changelog="Merge root helpers and boot ADB into fewer processes"
+changelog="Remove unused external hotspot service"
 os=any
 models=any
 depends=!wireless.projection,!projection.carplay-aa,!projection.turn-by-turn,!projection.wifi-recovery,!enhanced.projection,!elantra.carplaytest,!nbutton.resetfix,!deflight.comfort,!deflight.buttonmapper
@@ -25,13 +25,6 @@ component=com.elantra.hu/.MainActivity
 name=fw
 kind=sh
 path=svc/fw.sh
-uid=root
-mode=restart
-
-[service.1]
-name=extnet
-kind=sh
-path=svc/extnet.sh
 uid=root
 mode=restart
 
@@ -162,7 +155,7 @@ app=SystemUI
 pack=files/porter
 stop=com.android.systemui
 
-[service.2]
+[service.1]
 name=ota
 kind=sh
 path=svc/ota.sh
@@ -170,7 +163,7 @@ uid=root
 mode=restart
 
 ; Remember and restore the owner's N1/N2 steering-wheel button modes after a reset
-[service.3]
+[service.2]
 name=nbutton
 kind=sh
 path=svc/nbutton.sh
@@ -212,7 +205,7 @@ key=calls
 type=hidden
 
 ; Single root daemon: hardcoded button remaps + cold-start comfort (wheel/seat heat)
-[service.4]
+[service.3]
 name=remap
 kind=sh
 path=svc/remap.sh

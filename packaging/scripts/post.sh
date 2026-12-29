@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Shared settings folder read by the patched projection apps (CarPlayScale, AaScale, Gate):
 #   settings  key=<number> per line (missing keys use the stock defaults)
-#   state/    runtime markers written by fw/extnet services; system uid may write it
+#   state/    runtime markers written by fw service; system uid may write it
 D=${EPP_ROOT:-/data/nemesis/epp}
 umask 022
 mkdir -p "$D/switches" "$D/logs" "$D/state" || exit 1
