@@ -96,6 +96,8 @@ class RackApp extends FrameLayout {
         b.setOnClickListener(v -> {
             on = turnOn;
             prefs.edit().putBoolean("on", on).commit();
+            if (on)
+                safety.setValue(currentFactor());
             refresh();
         });
         return b;
@@ -110,13 +112,16 @@ class RackApp extends FrameLayout {
             return;
         this.weather = weather;
         lastWeather = weather;
+        if (!on)
+            return;
         safety.animateTo(currentFactor());
         refresh();
     }
 
     void setSpeed(float kmh) {
         speed = kmh;
-        safety.animateTo(currentFactor());
+        if (on)
+            safety.animateTo(currentFactor());
     }
 
     private float currentFactor() {
@@ -126,13 +131,13 @@ class RackApp extends FrameLayout {
     private void refresh() {
         enable.setVisibility(on ? GONE : VISIBLE);
         rows.setVisibility(on ? VISIBLE : GONE);
-        weatherRow.show(weather);
         if (!on) {
             cancelFilter();
             targetValid = false;
             listener.onLimit(null);
             return;
         }
+        weatherRow.show(weather);
         if (weather == null) {
             cancelFilter();
             targetValid = false;

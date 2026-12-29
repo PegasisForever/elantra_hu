@@ -29,6 +29,9 @@ chmod 755 "$D/state"
 pm disable com.hkmc.av.app.naturesound >/dev/null 2>&1 || true
 # Disable the stock right-side split-screen app systemwide (it owns SS_Button_Window/SS_OSD_Window).
 pm disable com.mobis.splitscreen.right >/dev/null 2>&1 || true
+# Keep the stock MNSOFT navigation/map app out of the car; we map to Waze/Google Maps instead.
+pm disable com.mnsoft.navi >/dev/null 2>&1 || true
+pm disable com.mnsoft.navipopupservice >/dev/null 2>&1 || true
 
 # Restore app settings saved by preun.sh before an update removed the old APK.
 PREFS=/data/data/com.elantra.hu/shared_prefs

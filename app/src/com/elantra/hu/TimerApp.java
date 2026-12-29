@@ -35,8 +35,10 @@ class TimerApp extends LinearLayout implements RunTimer.Listener {
     }
 
     void addSpeed(long millis, float kmh) {
+        boolean wasRunning = timer.isRunning(), wasStanding = timer.isStanding();
         timer.sample(millis, kmh);
-        clock.invalidate();
+        if (timer.isRunning() || timer.isRunning() != wasRunning || timer.isStanding() != wasStanding)
+            clock.invalidate();
     }
 
     @Override

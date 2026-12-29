@@ -1,6 +1,7 @@
 package com.elantra.hu;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -23,7 +24,8 @@ class Readout extends View {
     private final Paint scale, small, large, area = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path(), fillPath = new Path();
-    private final Rect bounds = new Rect(), visible = new Rect();
+    private Bitmap staticLayer;
+    private final Rect bounds = new Rect();
     private long[] times = new long[INITIAL_CAPACITY];
     private float[] samples = new float[INITIAL_CAPACITY];
     private int head, count;
@@ -112,13 +114,30 @@ class Readout extends View {
     }
 
     @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (staticLayer != null) {
+            staticLayer.recycle();
+            staticLayer = null;
+        }
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
+        int w = getWidth(), h = getHeight();
+        if (staticLayer == null && w > 0 && h > 0)
+            staticLayer = buildStaticLayer(w, h);
         if (count > 0)
             drawGraph(canvas);
-        drawScale(canvas);
-        int top = (getHeight() - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
+        if (staticLayer != null) {
+            canvas.drawBitmap(staticLayer, 0f, 0f, null);
+        } else {
+            drawScale(canvas);
+            int top = (h - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
+            drawFlush(canvas, label, top + LABEL_HEIGHT, small);
+        }
+        int top = (h - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
         int valueBaseline = top + LABEL_HEIGHT + GAP + VALUE_HEIGHT;
-        drawFlush(canvas, label, top + LABEL_HEIGHT, small);
         if (Float.isNaN(latest) && count == 0) {
             large.setColor(Palette.TEXT_DIM);
             float end = drawFlush(canvas, "--", valueBaseline, large);
@@ -129,13 +148,20 @@ class Readout extends View {
         float current = Float.isNaN(latest) ? valueAt(count - 1) : latest;
         float end = drawFlush(canvas, Integer.toString(Math.round(current)), valueBaseline, large);
         drawShadowed(canvas, unit, end + 10, valueBaseline, small);
-        if (count > 0 && getGlobalVisibleRect(visible))
-            postInvalidateOnAnimation();
     }
 
     private float y(float value) {
         float level = Math.max(0, Math.min(1, (value - min) / (max - min)));
         return getHeight() - 1 - level * (getHeight() - 2);
+    }
+
+    private Bitmap buildStaticLayer(int w, int h) {
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        drawScale(c);
+        int top = (h - LABEL_HEIGHT - GAP - VALUE_HEIGHT) / 2;
+        drawFlush(c, label, top + LABEL_HEIGHT, small);
+        return bmp;
     }
 
     /** The ends of the scale are the cell edges, so they get no mark. */
@@ -167,31 +193,56 @@ class Readout extends View {
         while (firstVisible < count && timeAt(firstVisible) <= start)
             firstVisible++;
         path.rewind();
-        float currentY, firstX;
+        float currentY, firstX, lastX;
         int i;
         if (firstVisible == 0) {
             currentY = y(valueAt(0));
             firstX = Math.max(0f, Math.min(w, xFor(timeAt(0), now, w)));
+            lastX = firstX;
             path.moveTo(firstX, currentY);
             i = 1;
         } else {
             currentY = y(valueAt(firstVisible - 1));
             firstX = 0f;
+            lastX = 0f;
             path.moveTo(0f, currentY);
             i = firstVisible;
         }
         float peak = currentY;
+        boolean emitted = false, pending = false;
+        float pendingX = 0f, pendingY = 0f;
         for (; i < count; i++) {
             long t = timeAt(i);
             if (t > now)
                 break;
             float x = Math.max(0f, Math.min(w, xFor(t, now, w)));
-            if (x > 0f)
-                path.lineTo(x, currentY);
             float nextY = y(valueAt(i));
-            if (nextY != currentY)
-                path.lineTo(x, nextY);
-            currentY = nextY;
+            if (!emitted || x - lastX >= 1f) {
+                if (x > lastX) {
+                    path.lineTo(x, currentY);
+                    if (nextY != currentY)
+                        path.lineTo(x, nextY);
+                } else if (nextY != currentY) {
+                    path.lineTo(x, nextY);
+                }
+                currentY = nextY;
+                lastX = x;
+                emitted = true;
+                pending = false;
+                if (currentY < peak)
+                    peak = currentY;
+            } else {
+                pending = true;
+                pendingX = x;
+                pendingY = nextY;
+            }
+        }
+        if (pending) {
+            if (pendingX > lastX)
+                path.lineTo(pendingX, currentY);
+            if (pendingY != currentY)
+                path.lineTo(pendingX, pendingY);
+            currentY = pendingY;
             if (currentY < peak)
                 peak = currentY;
         }

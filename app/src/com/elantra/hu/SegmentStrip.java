@@ -16,6 +16,7 @@ abstract class SegmentStrip extends View {
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG), segment = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float first, last;
     private ObjectAnimator animator;
+    private float target;
     float value;
 
     SegmentStrip(Context context, float first, float last) {
@@ -28,15 +29,30 @@ abstract class SegmentStrip extends View {
     }
 
     void animateTo(float to) {
+        to = Math.max(0f, to);
+        if (Math.abs(to - value) < 0.0001f) {
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
+            }
+            target = to;
+            return;
+        }
+        if (animator != null && animator.isRunning() && Math.abs(to - target) < 0.0001f)
+            return;
         if (animator != null)
             animator.cancel();
+        target = to;
         animator = ObjectAnimator.ofFloat(this, "value", value, to);
         animator.setDuration(300);
         animator.start();
     }
 
     public void setValue(float value) {
-        this.value = Math.max(0, value);
+        value = Math.max(0, value);
+        if (this.value == value)
+            return;
+        this.value = value;
         invalidate();
     }
 

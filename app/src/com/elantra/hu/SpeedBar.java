@@ -19,7 +19,10 @@ class SpeedBar extends SegmentStrip {
     }
 
     void setLimit(Integer kmh) {
-        limit = kmh == null ? NO_LIMIT : kmh / STEP * STEP;
+        int next = kmh == null ? NO_LIMIT : kmh / STEP * STEP;
+        if (limit == next)
+            return;
+        limit = next;
         invalidate();
     }
 
